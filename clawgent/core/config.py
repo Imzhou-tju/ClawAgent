@@ -47,6 +47,17 @@ RAG_PARENT_CHUNK_SIZE = int(os.getenv("RAG_PARENT_CHUNK_SIZE", "512"))
 RAG_PARENT_CHUNK_OVERLAP = int(os.getenv("RAG_PARENT_CHUNK_OVERLAP", "64"))
 RAG_CHILD_CHUNK_SIZE = int(os.getenv("RAG_CHILD_CHUNK_SIZE", "128"))
 RAG_CHILD_CHUNK_OVERLAP = int(os.getenv("RAG_CHILD_CHUNK_OVERLAP", "16"))
+# 是否先按 markdown 标题分节再切父块。关掉就退回按字符硬切（老口径，用于 A/B 对比）
+RAG_STRUCTURED_CHUNKING = os.getenv("RAG_STRUCTURED_CHUNKING", "true").lower() == "true"
+# 父块里是否带上章节标题路径。带上之后单独一块也能讲清自己属于哪一节
+RAG_HEADING_CONTEXT = os.getenv("RAG_HEADING_CONTEXT", "true").lower() == "true"
+
+# RRF 融合时两路的权重。默认等权；某一条路召回质量明显较差时可以把它调低
+RAG_RRF_WEIGHT_VECTOR = float(os.getenv("RAG_RRF_WEIGHT_VECTOR", "1.0"))
+RAG_RRF_WEIGHT_BM25 = float(os.getenv("RAG_RRF_WEIGHT_BM25", "1.0"))
+# 单路排进前 N 名的额外加成（0 表示不加）。用来抵消「只在单路排第一被双路命中压掉」
+RAG_RRF_TOP_N_BOOST = int(os.getenv("RAG_RRF_TOP_N_BOOST", "0"))
+RAG_RRF_BOOST_VALUE = float(os.getenv("RAG_RRF_BOOST_VALUE", "0.0"))
 # 四级降级文档切片尺寸（解析异常时逐级 fallback）
 RAG_CHUNK_FALLBACK_SIZES = [128, 256, 512, 1024]
 # 向后兼容保留（rerank 等处引用）

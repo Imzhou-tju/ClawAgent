@@ -1,0 +1,23 @@
+{
+  "_usage": [
+    "端到端答案评测的标注集。解决「答案对不对」这件事的第一步，比缺 RAG recalled list 更进一步。",
+    "每条样例三样东西：",
+    "  query       真实提问",
+    "  answer      标准答案（人工写）",
+    "  facts       必须答到的关键事实点，judge 按这个逐条比对，全部命中才算答对",
+    "跑分之前要先把 retrieval_golden.json 那条线打通：",
+    "否则答案错了不知道是没召回来，还是召回来了却让模型写错了。"
+  ],
+
+  "_current_status": "样例为空。下面这组 query 可以照着改；judge 用 config.py:36 的 RAG_LLM_API_KEY 调 LLM 打分。",
+
+  "_example_cases": [
+    {
+      "query": "",
+      "answer": "",
+      "facts": ["", ""]
+    }
+  ],
+
+  "cases": []
+}

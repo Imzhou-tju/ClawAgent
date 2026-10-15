@@ -12,7 +12,7 @@ import numpy as np
 from rank_bm25 import BM25Okapi
 
 from .. import config
-from .text_utils import chunk_text, chunk_text_hierarchical
+from .text_utils import chunk_document, chunk_text, chunk_text_hierarchical
 
 
 class SimpleVectorStore:
@@ -52,6 +52,12 @@ class SimpleVectorStore:
         self.bm25_docs: List[Document] = []
         self._reload_bm25_from_store()
 
+    @staticmethod
+    def _context_prefix(doc_name: str, heading: str = "") -> str:
+        if heading and config.RAG_HEADING_CONTEXT:
+            return f"[文档: {doc_name} / 章节: {heading}]"
+        return f"[文档: {doc_name}]"
+
     def _reload_bm25_from_store(self) -> None:
         """从子切片集合恢复 BM25 语料。"""
         try:
@@ -80,10 +86,16 @@ class SimpleVectorStore:
             metas = res.get("metadatas") or []
             if docs and docs[0]:
                 meta = metas[0] if metas else {}
+                # 取 raw_text 是为了避开 page_content 里的 [文档: x] 前缀，
+                # 但章节路径是有用的检索上下文，这里重新拼回去
+                body = meta.get("raw_text", docs[0])
+                heading = meta.get("heading") or ""
+                name = meta.get("document_name", doc_name)
                 return {
                     "chunk_id": parent_chunk_id,
-                    "document_name": meta.get("document_name", doc_name),
-                    "text": meta.get("raw_text", docs[0]),
+                    "document_name": name,
+                    "heading": heading,
+                    "text": (f"[章节: {heading}]\n{body}") if heading else body,
                     "score": 0.0,
                 }
         except Exception:
@@ -117,14 +129,25 @@ class SimpleVectorStore:
 
         for doc_name, content in documents:
             # 逐文档分层切分（滚动处理，不一次性展开全部文档）
-            hierarchy = chunk_text_hierarchical(
-                content,
-                parent_size=config.RAG_PARENT_CHUNK_SIZE,
-                parent_overlap=config.RAG_PARENT_CHUNK_OVERLAP,
-                child_size=config.RAG_CHILD_CHUNK_SIZE,
-                child_overlap=config.RAG_CHILD_CHUNK_OVERLAP,
-                fallback_sizes=config.RAG_CHUNK_FALLBACK_SIZES,
-            )
+            if config.RAG_STRUCTURED_CHUNKING:
+                hierarchy = chunk_document(
+                    content,
+                    parent_size=config.RAG_PARENT_CHUNK_SIZE,
+                    parent_overlap=config.RAG_PARENT_CHUNK_OVERLAP,
+                    child_size=config.RAG_CHILD_CHUNK_SIZE,
+                    child_overlap=config.RAG_CHILD_CHUNK_OVERLAP,
+                    fallback_sizes=config.RAG_CHUNK_FALLBACK_SIZES,
+                    structured=True,
+                )
+            else:
+                hierarchy = chunk_text_hierarchical(
+                    content,
+                    parent_size=config.RAG_PARENT_CHUNK_SIZE,
+                    parent_overlap=config.RAG_PARENT_CHUNK_OVERLAP,
+                    child_size=config.RAG_CHILD_CHUNK_SIZE,
+                    child_overlap=config.RAG_CHILD_CHUNK_OVERLAP,
+                    fallback_sizes=config.RAG_CHUNK_FALLBACK_SIZES,
+                )
 
             parent_docs: List[Document] = []
             child_docs: List[Document] = []
@@ -133,13 +156,17 @@ class SimpleVectorStore:
                 p_id = h["parent_id"]
                 parent_chunk_id = f"{doc_name}::parent_{p_id}"
                 parent_text = h["parent_text"]
+                heading = h.get("heading") or ""
+                # 章节路径写进文本和元数据：单独一块被召回时也能说清自己属于哪一节
+                prefix = self._context_prefix(doc_name, heading)
 
                 # 父块：存入 parent_store（无需向量化，仅按 ID 取）
                 parent_docs.append(Document(
-                    page_content=f"[文档: {doc_name}]\n{parent_text}",
+                    page_content=f"{prefix}\n{parent_text}",
                     metadata={
                         "document_name": doc_name,
                         "chunk_id": parent_chunk_id,
+                        "heading": heading,
                         "raw_text": parent_text,
                     },
                 ))
@@ -147,7 +174,7 @@ class SimpleVectorStore:
                 # 子切片：每个子切片记录其父块 ID，用于检索命中后回溯
                 for c_idx, child_text in enumerate(h["children"]):
                     child_chunk_id = f"{doc_name}::parent_{p_id}::child_{c_idx}"
-                    expanded = f"[文档: {doc_name}]\n{child_text}"
+                    expanded = f"{prefix}\n{child_text}"
                     child_docs.append(Document(
                         page_content=expanded,
                         metadata={
@@ -155,6 +182,7 @@ class SimpleVectorStore:
                             "parent_chunk_id": parent_chunk_id,
                             "chunk_index": c_idx,
                             "chunk_id": child_chunk_id,
+                            "heading": heading,
                             "raw_text": child_text,
                         },
                     ))

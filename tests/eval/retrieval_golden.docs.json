@@ -1,0 +1,66 @@
+{
+  "_usage": [
+    "真实语料上的检索标注集。语料是项目自己的 docs/ 目录（8 份文档，87466 字节）。",
+    "跑法：python tests/test_recall_eval.py report --real --offline-embed --corpus docs --golden retrieval_golden.docs.json",
+    "对比修复前后：在上面的命令后加 --legacy（清洗和切片都退回改动前的写法）",
+    "",
+    "gold_match 是一段锚点文字，不在、也不该写死父块 id —— 换了切片策略之后重跑不用重新对编号，",
+    "脚本会自己找出包含这段文字的父块当标准答案。锚点命中多个父块时会直接报错，不会糊弄过去。",
+    "每条挑的是「最小充分证据」——能单独回答这个问题的那一块，别处提到同一件事不算。"
+  ],
+
+  "corpus": [],
+
+  "cases": [
+    {
+      "query": "会话超过多少轮会触发上下文裁剪，裁剪后保留几轮",
+      "gold_match": "40轮修剪至10轮",
+      "why": "数字型事实：40 轮触发、留 10 轮"
+    },
+    {
+      "query": "Judge 认定陷入无效修补后，强制交付的停滞阈值是多少",
+      "gold_match": "stagnant_rounds >= 2 的停滞阈值判定",
+      "why": "stagnant_rounds >= 2 这条判定只出现一次"
+    },
+    {
+      "query": "Planner 会把一个研究问题拆成几个任务",
+      "gold_match": "把原始问题拆成 3-6 个研究任务",
+      "why": "拆几个任务的口径写在 Planner 节点说明里"
+    },
+    {
+      "query": "证据里的 quote 判定为 VERIFIED 的条件是什么",
+      "gold_match": "quote 归一化后完整出现在来源正文中",
+      "why": "VERIFIED 的判定规则在这一行（表格里的那一行）"
+    },
+    {
+      "query": "依赖的前序任务失败后，下游任务会变成什么状态",
+      "gold_match": "依赖任务 FAILED 时，下游保持 BLOCKED，不再被调度。",
+      "why": "状态机里 FAILED 与 BLOCKED 的关系只在这一句"
+    },
+    {
+      "query": "Repair 节点单轮最多能新增几个任务",
+      "gold_match": "单轮上限 MAX_REPAIR_TASKS = 3",
+      "why": "MAX_REPAIR_TASKS 的数值只出现一次"
+    },
+    {
+      "query": "Claim 上新增了哪些给 ConflictDetector 做比较用的字段",
+      "gold_match": "ConflictDetector 做确定性比较",
+      "why": "scope_fields / polarity / value 三个字段列在改动清单这一行"
+    },
+    {
+      "query": "改造之后主线 0 的上下文由哪两部分组成",
+      "gold_match": "Recent Conversation（短期上下文：最近 10 回合）",
+      "why": "短期 Recent Conversation 加长期 Entity Ledger 的二分结构在这句落定"
+    },
+    {
+      "query": "旧方案里被裁剪掉的会话让 LLM 生成摘要，字数上限是多少",
+      "gold_match": "不超过 150 字的自然语言",
+      "why": "150 字这个约束在引出改造背景的这段里"
+    },
+    {
+      "query": "懒加载文档做性能对比时假设有多少个技能",
+      "gold_match": "假设有 50 个技能，每个技能平均 5KB",
+      "why": "50 个技能的假设只在性能对比那一节"
+    }
+  ]
+}

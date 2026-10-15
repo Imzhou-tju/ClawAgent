@@ -102,10 +102,21 @@ class KnowledgeBaseService:
             "你是检索策略分析器。判断下面这个用于知识库检索的查询属于哪种情况，并只输出一个 JSON。\n\n"
             "查询: {query}\n\n"
             "判断规则:\n"
-            "- 如果查询已经具体、单一、指向明确（如“差旅住宿报销上限”），则不需要改写也不需要分解。\n"
-            "- 如果查询表述模糊/不完整/口语化（如“那个怎么弄”），标记 expand=true。\n"
-            "- 如果查询包含多个并列子方面或需要多跳（如“报销和请假流程分别是什么”“A和B哪个标准更高”），"
-            "标记 decompose=true，并给出 2-4 个可独立检索的子问题。\n\n"
+            "- 查询已经具体、指向单一事实（如“差旅住宿报销上限”“stagnant_rounds 的取值”），"
+            "expand=false、decompose=false。\n"
+            "- 查询里出现专有名词、变量名、错误码、版本号、产品型号时一律不扩写："
+            "把这些词改写掉会把检索带偏，而这类查询本来就是靠字面精确命中。\n"
+            "- 查询表述模糊/不完整/纯口语（如“那个怎么弄”“有啥要注意的”），expand=true。\n"
+            "- 查询包含多个并列方面或需要多跳（如“报销和请假流程分别是什么”“A和B哪个标准更高”），"
+            "decompose=true，并给出 2-4 个可独立检索的子问题；子问题必须保留原查询里的专有名词。\n"
+            "- 拿不准就按最保守的来：不扩写、不分解。多写的一个子问题会稀释原始查询的排序。\n\n"
+            "参考例子:\n"
+            "  MAX_REPAIR_TASKS 的上限是多少 → {{\"expand\": false, \"decompose\": false, \"sub_queries\": []}}\n"
+            "  依赖的前序任务失败后下游会怎样 → {{\"expand\": false, \"decompose\": false, \"sub_queries\": []}}\n"
+            "  裁剪是怎么回事 → {{\"expand\": true, \"decompose\": false, \"sub_queries\": []}}\n"
+            "  上下文裁剪和摘要压缩分别怎么触发 → "
+            "{{\"expand\": false, \"decompose\": true, \"sub_queries\": "
+            "[\"上下文裁剪的触发条件\", \"摘要压缩的触发条件\"]}}\n\n"
             "严格只输出如下 JSON，不要任何解释:\n"
             '{{"expand": false, "decompose": false, "sub_queries": []}}'
         )
@@ -173,6 +184,10 @@ class KnowledgeBaseService:
         all_queries = list(dict.fromkeys(q for q in retrieval_queries if q and q.strip()))
 
         search_top_k = top_k or config.RAG_TOP_K
+        w_vec = getattr(config, "RAG_RRF_WEIGHT_VECTOR", 1.0) or 1.0
+        w_bm = getattr(config, "RAG_RRF_WEIGHT_BM25", 1.0) or 1.0
+        boost_top_n = int(getattr(config, "RAG_RRF_TOP_N_BOOST", 0) or 0)
+        boost_value = float(getattr(config, "RAG_RRF_BOOST_VALUE", 0.0) or 0.0)
         all_ranked_lists = []
         vector_count = 0
         bm25_count = 0
@@ -183,18 +198,25 @@ class KnowledgeBaseService:
                 all_ranked_lists.append(vec)
                 vector_count += len(vec)
             if bm25:
+                for r in bm25:
+                    r["_rrf_weight"] = w_bm
                 all_ranked_lists.append(bm25)
                 bm25_count += len(bm25)
 
         rrf_k = 60
         merged: dict = {}
         for ranked_list in all_ranked_lists:
+            # weight 由这一路自己带出来，缺省走配置里的向量路权重
+            weight = ranked_list[0].get("_rrf_weight", w_vec) if ranked_list else w_vec
             for rank, res in enumerate(ranked_list):
                 doc_id = res.get('chunk_id')
                 if doc_id not in merged:
                     merged[doc_id] = res.copy()
                     merged[doc_id]['rrf_score'] = 0.0
-                merged[doc_id]['rrf_score'] += 1.0 / (rrf_k + rank + 1)
+                merged[doc_id]['rrf_score'] += weight / (rrf_k + rank + 1)
+                # 单路进前 N 名给加成：抵消「只在一路排第一，却被两路都排第几的片段挤到后面」
+                if boost_top_n and boost_value and rank < boost_top_n:
+                    merged[doc_id]['rrf_score'] += boost_value
 
         final_list = sorted(merged.values(), key=lambda x: x.get('rrf_score', 0), reverse=True)
         emit(RAG_RETRIEVAL, status=STATUS_SUCCESS, metadata={
@@ -203,6 +225,9 @@ class KnowledgeBaseService:
             "vector_result_count": vector_count,
             "bm25_result_count": bm25_count,
             "rrf_result_count": len(final_list),
+            "rrf_weight_vector": w_vec,
+            "rrf_weight_bm25": w_bm,
+            "rrf_top_n_boost": boost_top_n,
         })
         return final_list[:search_top_k * 2]
 
@@ -215,14 +240,29 @@ class KnowledgeBaseService:
         if not documents:
             return []
 
+        def _window(text: str, limit: int = 300) -> str:
+            """给模型看的片段摘要：短则全文，长则掐头去尾都给一点。
+
+            原来只取前 300 字，答案写在块尾的父块会被判成不相关然后过滤掉。
+            """
+            if len(text) <= limit:
+                return text
+            head = int(limit * 0.6)
+            tail = limit - head
+            return text[:head] + " … " + text[-tail:]
+
         docs_text = "\n\n".join(
-            f"[{i}] {doc['text'][:300]}" for i, doc in enumerate(documents)
+            f"[{i}] {_window(doc.get('text', ''))}" for i, doc in enumerate(documents)
         )
         prompt = ChatPromptTemplate.from_template(
             "你是一个检索质量评估器。判断以下每个文档片段对于回答用户问题是否有实质帮助。\n\n"
+            "判断口径（这两条决定了宽严）：\n"
+            "- 片段里只要包含回答问题所需的任一部分事实（含数字、取值、条件、开关名），就算 relevant。"
+            "不完整是对的片段比错的片段有用。\n"
+            "- 只有当片段和问题说的是两件事时，才 relevant=false。\n\n"
             "用户问题: {query}\n\n"
             "文档片段（格式: [索引] 内容）:\n{docs}\n\n"
-            "对每个片段输出 JSON 数组，每项包含 index 和 relevant(bool)。\n"
+            "对每一个片段都要输出一项，包含 index 和 relevant(bool)。\n"
             "严格只输出 JSON 数组，不要解释:\n"
             '[{{"index": 0, "relevant": true}}, ...]'
         )
@@ -232,7 +272,10 @@ class KnowledgeBaseService:
             if not m:
                 raise ValueError(f"JSON 数组解析失败，原始输出: {raw[:200]}")
             results = json.loads(m.group(0))
+            known = {int(r["index"]) for r in results if isinstance(r.get("index"), int)}
             relevant_indices = {r["index"] for r in results if r.get("relevant", True)}
+            # 模型漏掉没提的片段一律保留：少输出一项就把那段删掉，等于让模型输出长度决定召回结果
+            relevant_indices |= {i for i in range(len(documents)) if i not in known}
             filtered = [doc for i, doc in enumerate(documents) if i in relevant_indices]
             return filtered if filtered else documents[:2]
 
@@ -268,7 +311,9 @@ class KnowledgeBaseService:
             "判断规则:\n"
             "- 如果文档包含直接或间接回答问题所需的核心信息，标记 sufficient=true。\n"
             "- 如果文档与问题基本无关、或信息明显不完整，标记 sufficient=false，"
-            "并给出一个更精准的改写查询 rewrite_query。\n\n"
+            "并给出一个更精准的改写查询 rewrite_query。\n"
+            "- rewrite_query 必须保留原查询里的专有名词、变量名、编号和数值条件，只改表述或补限定词。"
+            "改成另一个词会把检索带到别的主题上。\n\n"
             "严格只输出 JSON，不要解释:\n"
             '{{"sufficient": true, "rewrite_query": null}}'
         )
