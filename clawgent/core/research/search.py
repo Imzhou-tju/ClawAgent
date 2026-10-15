@@ -82,13 +82,32 @@ def rag_search(query: str, top_k: int = 4) -> list[dict]:
         return []
 
 
+async def staging_search(query: str, top_k: int | None = None) -> list[dict]:
+    """冷热双库的 Staging 通道：历史调研沉淀的知识卡片（Tier-2）。
+
+    双库关闭或召回失败时返回空列表，不影响其余三路。
+    卡片带 kb_tier / card_id 标签，供 researcher 打信任分级、
+    compiler 在报告实际引用时回填 hit_count。
+    """
+    try:
+        from .. import config
+        if not config.DUAL_KB_ENABLED:
+            return []
+        from ..dualkb.dual_store import get_dual_store
+        return await get_dual_store().staging_candidates_for_search(
+            query, top_k=top_k or config.DUAL_KB_RETRIEVE_TOP_K)
+    except Exception as e:
+        print(f"[Research] Staging 召回失败: {e}")
+        return []
+
+
 async def hybrid_search(
     query: str,
     web_results: int = 5,
     rag_results: int = 3,
     academic_results: int = 5,
 ) -> list[dict]:
-    """学术源(MCP) + 联网(Tavily) + 本地 RAG 混合检索，去重后合并。
+    """学术源(MCP) + 联网(Tavily) + 本地 RAG + Staging 卡片混合检索，去重后合并。
 
     学术源经 research/academic.py 的 MCP 通道接入（arXiv 为主），
     未启用（ACADEMIC_MCP_ENABLED=false）时自动返回空，不影响其余通道。
@@ -97,21 +116,23 @@ async def hybrid_search(
 
     web_task = asyncio.create_task(tavily_search(query, max_results=web_results))
     academic_task = asyncio.create_task(academic_search(query, max_results=academic_results))
+    staging_task = asyncio.create_task(staging_search(query))
     # RAG 是同步的，在 executor 里跑
     loop = asyncio.get_event_loop()
     rag_task = loop.run_in_executor(None, rag_search, query, rag_results)
 
-    academic, web, rag = await asyncio.gather(
-        academic_task, web_task, rag_task, return_exceptions=True
+    academic, web, rag, staging = await asyncio.gather(
+        academic_task, web_task, rag_task, staging_task, return_exceptions=True
     )
     academic = academic if isinstance(academic, list) else []
     web = web if isinstance(web, list) else []
     rag = rag if isinstance(rag, list) else []
+    staging = staging if isinstance(staging, list) else []
 
     seen: set[str] = set()
     merged = []
     # 学术源优先（科研定位：论文证据权重高于普通网页）
-    for r in academic + web + rag:
+    for r in academic + web + rag + staging:
         # 结果去重：RAG 切片以 chunk_id 为准（同一切片可能被多路召回），
         # 其余通道以 url 或「标题+摘要前缀」为准；落键前保留原始 query 不丢失
         key = r.get("chunk_id") or r.get("url", "") or (r.get("title", "") + r.get("snippet", "")[:40])
@@ -119,7 +140,7 @@ async def hybrid_search(
             seen.add(key)
             merged.append(r)
 
-    # 审计：三通道检索数量与合并后数量（只记数量与 query，不记正文）
+    # 审计：各通道检索数量与合并后数量（只记数量与 query，不记正文）
     try:
         from ..audit import RAG_RETRIEVAL, STATUS_SUCCESS, emit
         emit(RAG_RETRIEVAL, status=STATUS_SUCCESS, metadata={
@@ -127,6 +148,7 @@ async def hybrid_search(
             "academic_result_count": len(academic),
             "web_result_count": len(web),
             "rag_result_count": len(rag),
+            "staging_card_count": len(staging),
             "merged_result_count": len(merged),
         })
     except Exception:

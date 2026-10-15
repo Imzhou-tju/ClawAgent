@@ -130,6 +130,7 @@ from .state import (
     REVISE,
     ResearchStateDict,
 )
+from ..dualkb.cards import TIER_STAGING
 
 # 单条来源正文存进 source_texts 的最大长度
 MAX_SOURCE_TEXT_CHARS = 4000
@@ -175,6 +176,47 @@ def _parse_json(raw: str) -> Any:
     if not m:
         raise ValueError(f"无法从输出中提取 JSON: {raw[:300]}")
     return json.loads(m.group(0))
+
+
+def _submit_write_back(state: ResearchStateDict) -> None:
+    """judge 终局时旁路派发知识卡片回写（冷热双库）。
+
+    回写不在同步链路上：WriteBackWorker 用有界线程池 + 每任务独立事件循环，
+    judge 不等它完成。派发本身失败只打印，不阻断成文。
+    """
+    if not config.DUAL_KB_ENABLED:
+        return
+    try:
+        from ..dualkb.writeback import get_writeback_worker
+        dispatched = get_writeback_worker().submit(_run_id(state), state)
+        if dispatched:
+            print(f"[DualKB] 已派发 {dispatched} 个候选卡片进入后台回写")
+    except Exception as e:
+        print(f"[DualKB] 回写派发失败（不阻断流程）: {e}")
+
+
+def _track_card_hits(state: ResearchStateDict, used_source_ids: list[str]) -> None:
+    """compiler 成文后：报告实际引用的 Tier-2 卡片回填命中计数（旁路）。
+
+    口径：只统计进入参考来源并被引用标记命中的卡片，
+    检索过但没被报告采用不计命中（对应方案的 hit tracking）。
+    """
+    if not config.DUAL_KB_ENABLED or not used_source_ids:
+        return
+    used = set(used_source_ids)
+    card_ids = [
+        str(s.get("url", ""))[len("local://card:"):]
+        for s in state.get("sources", [])
+        if s.get("source_id") in used
+        and str(s.get("url", "")).startswith("local://card:")
+    ]
+    if not card_ids:
+        return
+    try:
+        from ..dualkb.writeback import get_writeback_worker
+        get_writeback_worker().track_hits(card_ids)
+    except Exception as e:
+        print(f"[DualKB] 命中计数派发失败（不阻断流程）: {e}")
 
 
 def _dag(state: ResearchStateDict) -> TaskDAG:
@@ -544,8 +586,15 @@ async def researcher_node(state: ResearchStateDict) -> ResearchStateDict:
     sources_out = registry.to_dicts()
 
     llm = _get_llm()
+
+    def _tier_tag(r: dict) -> str:
+        """Tier-2 卡片显式信任标签：不让动态池内容和权威来源混在一起喂模型。"""
+        if r.get("kb_tier") == TIER_STAGING:
+            return f" [Tier-2: 历史调研沉淀-待人工复核 | 卡片ID: {r.get('card_id','')}]"
+        return ""
+
     results_text = "\n\n".join(
-        f"[{i+1}] 标题: {r.get('title','')}\n来源: {r.get('url','')}\n"
+        f"[{i+1}] 标题: {r.get('title','')}{_tier_tag(r)}\n来源: {r.get('url','')}\n"
         f"正文: {(r.get('snippet','') or '')[:600]}"
         for i, r in enumerate(unique_results[:8])
     )
@@ -555,11 +604,14 @@ async def researcher_node(state: ResearchStateDict) -> ResearchStateDict:
         f"任务类型: {task.task_type}\n\n"
         f"以下是检索到的原始资料:\n{results_text}\n\n"
         "从资料中抽取 3-6 条声明（claim），每条声明配一段支撑它的原文引文。\n"
-        "硬性要求：\n"
+        "硬性要求:\n"
         "1. quote 必须是上面正文里逐字出现的一段话，不要改写、不要翻译、不要拼接\n"
         "2. 资料里没有的内容不要写；不确定时把 claim 写成 weaker 的表述\n"
         "3. 每条 claim 填写 scope（适用范围）和 conditions（成立条件），没有就留空\n"
-        "4. source_index 必须是上面方括号里的编号\n\n"
+        "4. source_index 必须是上面方括号里的编号\n"
+        "5. 带 [Tier-2: 历史调研沉淀] 标签的内容来自智能体过往外部调研，仅作补充参考：\n"
+        "   - 与权威来源（学术论文、标准、本地知识库）结论冲突时，以权威来源为准，不得引用 Tier-2 的矛盾内容\n"
+        "   - 仅引用 Tier-2 时，claim 的 conditions 必须注明「外部调研沉淀，建议结合最新规范复核」\n\n"
         "只输出 JSON:\n"
         '{"claims":[{"text":"...","claim_type":"FACT","scope":"...","conditions":"...",'
         '"source_index":1,"quote":"...","interpretation":"..."}]}'
@@ -736,6 +788,10 @@ def _source_type_of(result: dict) -> str:
         return "local_kb"
     if src.startswith("academic") or src in ("arxiv", "semantic_scholar", "pubmed"):
         return "academic"
+    if src == "staging_card":
+        # 冷热双库的 Tier-2 卡片：不算外部信源（卡片本身就是调研沉淀），
+        # 也不能作为新卡片的引用信源
+        return "staging_card"
     return "web"
 
 
@@ -1258,6 +1314,7 @@ def judge_node(state: ResearchStateDict) -> Command:
             "claims": state.get("claims", []),
             "ledger_events": ledger.delta(),
         })
+        _submit_write_back(state)
         return Command(
             update={"verdict": verdict, "verdict_reason": reason,
                     "last_evidence_count": ev_total, "stagnant_rounds": stagnant,
@@ -1332,6 +1389,7 @@ def judge_node(state: ResearchStateDict) -> Command:
         "claims": state.get("claims", []),
         "ledger_events": ledger.delta(),
     })
+    _submit_write_back(state)
     return Command(
         update={"verdict": verdict, "verdict_reason": reason,
                 "last_evidence_count": ev_total, "stagnant_rounds": stagnant,
@@ -1443,6 +1501,9 @@ def compiler_node(state: ResearchStateDict) -> ResearchStateDict:
     verifier = CitationVerifier(catalog)
     result = verifier.verify(report, all_claims)
     issues = result["issues"]
+
+    # 冷热双库：报告实际引用的 Tier-2 卡片回填命中计数（旁路，不阻断成文）
+    _track_card_hits(state, result["used_source_ids"])
 
     blocking = [i for i in issues if i["issue_type"] in (UNKNOWN_REF, UNVERIFIED_EVIDENCE)]
     if blocking:

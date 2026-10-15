@@ -43,6 +43,7 @@ ClawAgent 是一个面向科研场景的智能体运行时，基于 **LangGraph*
 | **Shell 沙盒** | 命令在 `python:3.10-slim` 容器内执行，路径经 `os.path.realpath` 校验防软链接越权 |
 | **多层记忆** | 长期画像(Markdown) + 近期摘要(按回合裁剪) + Entity Ledger(全局硬约束/已确认实体/未决问题) |
 | **多模型适配** | OpenAI 兼容(OpenAI / 阿里云 / 腾讯 / Z.AI) / Anthropic / Ollama 工厂模式统一接入 |
+| **冷热双库** | Golden KB 只读 + Staging KB 读写隔离；外部调研结论经三级准入漏斗（硬规则 / 反覆盖 / 幂等合并与冲突熔断）沉淀为知识卡片，旁路异步回写不阻塞主链路；晋升 Golden 需人工确认 |
 
 ---
 
@@ -326,6 +327,12 @@ ClawAgent/
 │       │   ├── pdf_backends.py   # 可插拔 PDF 后端（PyPDF2 / MinerU API）
 │       │   ├── loader.py         # 文档加载器
 │       │   └── reliability.py    # 熔断器 + 死信队列
+│       ├── dualkb/               # 冷热双库（领域专家知识治理）
+│       │   ├── cards.py          # 知识卡片数据模型
+│       │   ├── store.py          # 卡片元数据 SQLite（WAL）
+│       │   ├── dual_store.py     # 三级准入漏斗 + 降权衰减检索 + 晋升
+│       │   ├── writeback.py      # 旁路异步回写器（有界线程池）
+│       │   └── governance.py     # 晋升扫描 / 冲突裁决 / TTL 淘汰
 │       └── research/
 │           ├── graph.py          # 调研子图（8 节点）
 │           ├── nodes.py          # 各节点实现
@@ -369,7 +376,7 @@ ClawAgent/
 python -m pytest tests/ -q
 ```
 
-`tests/` 下 18 个测试文件、221 个用例，覆盖调研流水线、Plan Gate、多跳决策、溯源链、审计事件与 Dashboard 索引。
+`tests/` 下 19 个测试文件、258 个用例，覆盖调研流水线、Plan Gate、多跳决策、溯源链、冷热双库（三级准入 / 衰减检索 / 治理闭环）、审计事件与 Dashboard 索引。
 
 ---
 
@@ -383,6 +390,7 @@ python -m pytest tests/ -q
 | [docs/OBSERVABILITY.md](docs/OBSERVABILITY.md) | 审计事件、Dashboard 与已知限制 |
 | [docs/ENTITY_LEDGER_DESIGN.md](docs/ENTITY_LEDGER_DESIGN.md) | Entity Ledger 数据模型与更新规则 |
 | [docs/LAZY_LOADING_GUIDE.md](docs/LAZY_LOADING_GUIDE.md) | 技能懒加载机制 |
+| [docs/DUAL_KB_DESIGN.md](docs/DUAL_KB_DESIGN.md) | 冷热双库：三级准入漏斗、衰减混合检索与晋升治理 |
 
 ---
 

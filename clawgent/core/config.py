@@ -79,6 +79,41 @@ MINERU_POLL_TIMEOUT = int(os.getenv("MINERU_POLL_TIMEOUT", "180"))
 TAVILY_API_KEY = os.getenv("TAVILY_API_KEY", "")
 RESEARCH_MAX_CONCURRENT = int(os.getenv("RESEARCH_MAX_CONCURRENT", "5"))
 
+# ==================== 冷热双库（领域专家智能体）====================
+# Golden KB = 现有 clawgent_knowledge 集合（只读）；Staging KB = clawgent_staging
+# 集合（读写），卡片元数据落 workspace/knowledge_cards.sqlite3。
+DUAL_KB_ENABLED = os.getenv("DUAL_KB_ENABLED", "true").lower() == "true"
+DUAL_KB_STAGING_COLLECTION = os.getenv("DUAL_KB_STAGING_COLLECTION", "clawgent_staging")
+DUAL_KB_CARD_DB_PATH = os.getenv(
+    "DUAL_KB_CARD_DB_PATH", os.path.join(WORKSPACE_DIR, "knowledge_cards.sqlite3"))
+# 人工审核单导出目录（晋升候选 / 冲突裁决）
+DUAL_KB_REVIEW_DIR = os.getenv("DUAL_KB_REVIEW_DIR", os.path.join(WORKSPACE_DIR, "review"))
+
+# 三级准入漏斗（写路径）
+DUAL_KB_MIN_INDEPENDENT_SOURCES = int(os.getenv("DUAL_KB_MIN_INDEPENDENT_SOURCES", "2"))
+DUAL_KB_MIN_CONFIDENCE = float(os.getenv("DUAL_KB_MIN_CONFIDENCE", "0.85"))
+# 工科场景强制要求工况边界条件；关掉后非工科领域也可入库
+DUAL_KB_REQUIRE_BOUNDARY = os.getenv("DUAL_KB_REQUIRE_BOUNDARY", "true").lower() == "true"
+DUAL_KB_GOLDEN_COVER_THRESHOLD = float(os.getenv("DUAL_KB_GOLDEN_COVER_THRESHOLD", "0.88"))
+DUAL_KB_STAGING_DEDUP_THRESHOLD = float(os.getenv("DUAL_KB_STAGING_DEDUP_THRESHOLD", "0.90"))
+DUAL_KB_TTL_DAYS = int(os.getenv("DUAL_KB_TTL_DAYS", "60"))
+DUAL_KB_TTL_EXTEND_DAYS = int(os.getenv("DUAL_KB_TTL_EXTEND_DAYS", "30"))
+
+# 读路径：权威度与时间衰减
+DUAL_KB_ALPHA_STAGING = float(os.getenv("DUAL_KB_ALPHA_STAGING", "0.85"))
+DUAL_KB_DECAY_LAMBDA = float(os.getenv("DUAL_KB_DECAY_LAMBDA", "0.01"))
+DUAL_KB_RETRIEVE_TOP_K = int(os.getenv("DUAL_KB_RETRIEVE_TOP_K", "3"))
+
+# 生命周期治理
+DUAL_KB_PROMOTE_MIN_HITS = int(os.getenv("DUAL_KB_PROMOTE_MIN_HITS", "5"))
+DUAL_KB_PROMOTE_MIN_SOURCES = int(os.getenv("DUAL_KB_PROMOTE_MIN_SOURCES", "3"))
+DUAL_KB_EVICT_MAX_HITS = int(os.getenv("DUAL_KB_EVICT_MAX_HITS", "2"))
+
+# 旁路回写：并发与墙钟上限（毫秒不计，秒计）
+DUAL_KB_MAX_WRITEBACK_WORKERS = int(os.getenv("DUAL_KB_MAX_WRITEBACK_WORKERS", "2"))
+DUAL_KB_WRITEBACK_TIMEOUT = float(os.getenv("DUAL_KB_WRITEBACK_TIMEOUT", "300"))
+DUAL_KB_LLM_TIMEOUT = float(os.getenv("DUAL_KB_LLM_TIMEOUT", "60"))
+
 # ==================== 审计与可观测性 ====================
 # 审计总开关：关闭后不写任何审计事件（业务行为不变）
 AUDIT_ENABLED = os.getenv("AUDIT_ENABLED", "true").lower() == "true"
@@ -96,7 +131,7 @@ ACADEMIC_MCP_ENABLED = os.getenv("ACADEMIC_MCP_ENABLED", "false").lower() == "tr
 SEMANTIC_SCHOLAR_API_KEY = os.getenv("SEMANTIC_SCHOLAR_API_KEY", "")
 PUBMED_API_KEY = os.getenv("PUBMED_API_KEY", "")
 
-for d in [WORKSPACE_DIR, MEMORY_DIR, PERSONAS_DIR, SCRIPTS_DIR, OFFICE_DIR, SKILLS_DIR, KB_UPLOAD_DIR, KB_INDEX_DIR, AUDIT_LOG_DIR]:
+for d in [WORKSPACE_DIR, MEMORY_DIR, PERSONAS_DIR, SCRIPTS_DIR, OFFICE_DIR, SKILLS_DIR, KB_UPLOAD_DIR, KB_INDEX_DIR, AUDIT_LOG_DIR, DUAL_KB_REVIEW_DIR]:
     os.makedirs(d, exist_ok=True)
 
 print(f"[Config] Workspace ready: {WORKSPACE_DIR}")
