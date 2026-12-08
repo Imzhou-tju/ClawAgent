@@ -12,6 +12,7 @@ import numpy as np
 from rank_bm25 import BM25Okapi
 
 from .. import config
+from .contextual import build_chunk_context_prefix
 from .text_utils import chunk_document, chunk_text, chunk_text_hierarchical
 
 
@@ -57,6 +58,25 @@ class SimpleVectorStore:
         if heading and config.RAG_HEADING_CONTEXT:
             return f"[文档: {doc_name} / 章节: {heading}]"
         return f"[文档: {doc_name}]"
+
+    def append_document_to_bm25(self, doc_id: str, text: str, metadata: dict | None = None) -> None:
+        """增量将新文档或晋升卡片同步写入内存 BM25 语料并重建倒排索引。
+
+        解决卡片晋升 Golden KB 后，向量立即可查但进程内 BM25 需重启才生效的盲区。
+        """
+        if not text or not text.strip():
+            return
+        meta = dict(metadata or {})
+        meta.setdefault("chunk_id", doc_id)
+        meta.setdefault("parent_chunk_id", doc_id)
+        # 按 chunk_id 去重替换，防止重复晋升造成语料膨胀
+        self.bm25_docs = [
+            d for d in self.bm25_docs
+            if (d.metadata or {}).get("chunk_id") != doc_id
+        ]
+        self.bm25_docs.append(Document(page_content=text, metadata=meta))
+        tokenized = [list(jieba.cut(d.page_content)) for d in self.bm25_docs]
+        self.bm25 = BM25Okapi(tokenized)
 
     def _reload_bm25_from_store(self) -> None:
         """从子切片集合恢复 BM25 语料。"""
@@ -171,10 +191,16 @@ class SimpleVectorStore:
                     },
                 ))
 
-                # 子切片：每个子切片记录其父块 ID，用于检索命中后回溯
+                # 子切片：每个子切片记录其父块 ID，并注入 Contextual Retrieval 上下文前缀
                 for c_idx, child_text in enumerate(h["children"]):
                     child_chunk_id = f"{doc_name}::parent_{p_id}::child_{c_idx}"
-                    expanded = f"{prefix}\n{child_text}"
+                    ctx_prefix = build_chunk_context_prefix(
+                        doc_name=doc_name,
+                        heading=heading,
+                        parent_text=parent_text,
+                        child_text=child_text,
+                    )
+                    expanded = f"{ctx_prefix}\n{child_text}"
                     child_docs.append(Document(
                         page_content=expanded,
                         metadata={
@@ -249,6 +275,16 @@ class SimpleVectorStore:
 
         tokenized_query = list(jieba.cut(query))
         scores = self.bm25.get_scores(tokenized_query)
+        # 小语料冷启动兜底（N <= 3 时 BM25Okapi 的 IDF 可能退化为 0 导致全空）
+        if len(self.bm25_docs) <= 3 and (len(scores) == 0 or float(np.max(scores)) <= 0.0):
+            q_tokens = {t.strip().lower() for t in tokenized_query if t.strip()}
+            if q_tokens:
+                fallback_scores = []
+                for d in self.bm25_docs:
+                    d_tokens = {t.strip().lower() for t in jieba.cut(d.page_content) if t.strip()}
+                    overlap = len(q_tokens & d_tokens)
+                    fallback_scores.append(overlap / len(q_tokens))
+                scores = np.array(fallback_scores, dtype=float)
         top_indices = np.argsort(scores)[::-1][:top_k]
 
         seen_parents: set[str] = set()

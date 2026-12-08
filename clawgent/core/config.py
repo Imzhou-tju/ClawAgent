@@ -70,6 +70,9 @@ RAG_MAX_ITERS = int(os.getenv("RAG_MAX_ITERS", "4"))
 
 # PDF 解析后端：pypdf2（默认/离线）| mineru（MinerU 官方 API，解析质量高）
 RAG_PDF_BACKEND = os.getenv("RAG_PDF_BACKEND", "pypdf2").lower()
+# Contextual Retrieval：为子切片前置文档/章节与父块关键工况约束；LLM 摘要默认关闭（零额外成本）
+RAG_CONTEXTUAL_RETRIEVAL_ENABLED = os.getenv("RAG_CONTEXTUAL_RETRIEVAL_ENABLED", "true").lower() == "true"
+RAG_CONTEXTUAL_LLM_ENABLED = os.getenv("RAG_CONTEXTUAL_LLM_ENABLED", "false").lower() == "true"
 MINERU_API_KEY = os.getenv("MINERU_API_KEY", "")
 MINERU_API_BASE = os.getenv("MINERU_API_BASE", "https://mineru.net/api/v4")
 # MinerU 异步任务轮询上限（秒）

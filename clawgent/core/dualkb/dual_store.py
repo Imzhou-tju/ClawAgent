@@ -582,12 +582,19 @@ class _GoldenKBAdapter:
 
     def add_card_document(self, card_id: str, text: str, metadata: dict) -> bool:
         try:
+            child_meta = dict(
+                metadata,
+                parent_chunk_id=card_id,
+                chunk_id=card_id,
+                document_name=f"知识卡片:{card_id}",
+                raw_text=text,
+            )
             self._vs._parent_store._collection.add(
                 ids=[card_id], documents=[text], metadatas=[dict(metadata)])
             self._vs.vector_store._collection.add(
-                ids=[card_id], documents=[text],
-                metadatas=[dict(metadata, parent_chunk_id=card_id, chunk_id=card_id,
-                                document_name=f"知识卡片:{card_id}", raw_text=text)])
+                ids=[card_id], documents=[text], metadatas=[child_meta])
+            # 晋升后热刷新内存 BM25，立即可通过精确标准号/牌号关键词命中
+            self._vs.append_document_to_bm25(card_id, text, child_meta)
             return True
         except Exception as e:
             print(f"[DualKB] Golden 写入失败: {e}")
