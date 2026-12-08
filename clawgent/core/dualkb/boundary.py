@@ -1,10 +1,5 @@
 """工科工况边界条件的结构化解析、单位归一化与读前硬过滤（Conditional Gate）。
 
-解决 Badcase：
-向量检索对数值区间极不敏感（如查询「316L 在 150°C 氯离子下的点蚀」时，
-极易高分召回「适用工况: 20°C ~ 80°C」的卡片）。若仅把工况拼进自然语言文本，
-无法阻断越界参数混入结论。
-
 核心机制（纯确定性、零 LLM 开销）：
 1. 入库/解析侧：把常见工科工况参数（温度、压力、pH、浓度、流速、标准号）解析为
    归一化后的标准物理量区间 (metric_key, min_val, max_val, unit, standard_code)。
@@ -17,22 +12,16 @@ from __future__ import annotations
 import json
 import math
 import re
-from dataclasses import dataclass
-from typing import Any, Iterable, Optional
+from dataclasses import dataclass, replace
+from typing import Any, Callable, Iterable, Optional
 
 _EPS = 1e-9
-
-# ---------------------------------------------------------------------------
-# 物理量与单位换算表（统一归一化到标准工程单位）
-# ---------------------------------------------------------------------------
-
-# 数值模式：支持可选正负号与小数
 _NUM = r"[+-]?\d+(?:\.\d+)?"
-# 区间连接符：~ / ～ / - / — / – / 至 / 到
-_RANGE_SEP = r"(?:\s*(?:[~～—–]|至|到|(?<!\S)-(?!\S)|(?<=\d)\s*-\s*(?=[+-]?\d))\s*)"
+_GE_PREFIX = r"(?:>=|≥|不低于|不少于|大于等于|高于|大于|>)"
+_LE_PREFIX = r"(?:<=|≤|不超过|不高于|小于等于|低于|小于|<)"
+_RANGE_JOIN = rf"\s*(?:[~～—–]|至|到|-(?=\s*{_NUM}))\s*"
 
-# 常见标准号：GB/T 150.3-2024, GB 150-2011, HG/T 20580-2020, ASTM A240-22,
-# ASME BPVC VIII-1, ISO 9001:2015, API 650 等
+# 常见标准号：GB/T 150.3-2024, GB 150-2011, HG/T 20580-2020, ASTM A240-22, ISO 9001:2015 等
 _STD_PATTERN = re.compile(
     r"(?P<prefix>GB/T|GB|HG/T|HG|JB/T|JB|SH/T|SH|NB/T|NB|SY/T|SY|DL/T|DL|YB/T|YB|"
     r"ISO|IEC|ASTM|ASME|API|DIN|EN|JIS)"
@@ -41,19 +30,57 @@ _STD_PATTERN = re.compile(
     r"(?:[\-:](?P<year>(?:19|20)\d{2}))?",
     re.IGNORECASE,
 )
+_STD_TAIL_YEAR_RE = re.compile(r"^(?P<base>.+)-(?P<yr>(?:19|20)\d{2})$")
 
-# 温度单位正则（带明确度数符号或摄氏/华氏/开尔文描述，避免把普通字母 C/K 误判）
-_TEMP_UNIT = r"(?:°\s*[CF]|℃|℉|摄氏度|华氏度|开尔文|(?<=\d)\s*K\b)"
-# 压力单位正则
-_PRESS_UNIT = r"(?:GPa|MPa|kPa|Pa|bar|atm|psi|兆帕|千帕|帕斯卡)"
-# 浓度单位正则（ppm / mg/L / g/L，不盲目捕获任意 % 以防误判非浓度比例）
-_CONC_UNIT = r"(?:ppm|ppb|mg/L|mg·L-1|g/L|mol/L)"
-# 流速单位正则
-_VEL_UNIT = r"(?:m/s|cm/s|mm/s)"
+# 无单位兜底公共正则（仅在参数名明确指明物理量时使用）
+_BARE_RANGE_RE = re.compile(rf"(?P<v1>{_NUM}){_RANGE_JOIN}(?P<v2>{_NUM})")
+_BARE_GE_RE = re.compile(rf"{_GE_PREFIX}\s*(?P<v>{_NUM})")
+_BARE_LE_RE = re.compile(rf"{_LE_PREFIX}\s*(?P<v>{_NUM})")
+_BARE_POINT_RE = re.compile(rf"(?P<v>{_NUM})")
 
-# 比较符词表（前缀型；"以上/以下"由后缀正则单独处理）
-_GE_PREFIX = r"(?:>=|≥|不低于|不少于|大于等于|高于|大于|>)"
-_LE_PREFIX = r"(?:<=|≤|不超过|不高于|小于等于|低于|小于|<)"
+# pH 专用预编译正则
+_PH_RANGE_RE = re.compile(
+    rf"pH(?:值)?\s*(?:=|为|:|：)?\s*(?P<v1>{_NUM})\s*(?:[~～—–]|至|到|-)\s*(?P<v2>{_NUM})",
+    re.IGNORECASE,
+)
+_PH_GE_RE = re.compile(rf"pH(?:值)?\s*{_GE_PREFIX}\s*(?P<v>{_NUM})", re.IGNORECASE)
+_PH_LE_RE = re.compile(rf"pH(?:值)?\s*{_LE_PREFIX}\s*(?P<v>{_NUM})", re.IGNORECASE)
+_PH_POINT_RE = re.compile(rf"pH(?:值)?\s*(?:=|为|:|：)?\s*(?P<v>{_NUM})", re.IGNORECASE)
+
+_PRESSURE_FACTORS: dict[str, float] = {
+    "gpa": 1000.0,
+    "mpa": 1.0,
+    "兆帕": 1.0,
+    "kpa": 1e-3,
+    "千帕": 1e-3,
+    "pa": 1e-6,
+    "帕斯卡": 1e-6,
+    "bar": 0.1,
+    "atm": 0.101325,
+    "psi": 0.00689476,
+}
+_CONCENTRATION_FACTORS: dict[str, float] = {
+    "ppb": 1e-3,
+    "ppm": 1.0,
+    "mg/l": 1.0,
+    "mg·l-1": 1.0,
+    "g/l": 1000.0,
+}
+_VELOCITY_FACTORS: dict[str, float] = {
+    "m/s": 1.0,
+    "cm/s": 1e-2,
+    "mm/s": 1e-3,
+}
+
+# 参数名关键词 → 物理量映射
+_PARAM_KEYWORDS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("temperature_c", ("温", "temp")),
+    ("pressure_mpa", ("压", "press")),
+    ("ph", ("ph", "酸碱")),
+    ("concentration_ppm", ("浓度", "含量", "氯离子", "conc", "cl-")),
+    ("velocity_ms", ("流速", "速度", "velocity", "flow")),
+    ("standard_code", ("标准", "规范", "standard", "规程")),
+)
 
 
 @dataclass(frozen=True)
@@ -111,51 +138,183 @@ def _convert_temperature(val: float, unit: str) -> float:
     return val
 
 
-def _convert_pressure(val: float, unit: str) -> float:
-    u = unit.strip().lower()
-    if u == "gpa":
-        return val * 1000.0
-    if u in ("mpa", "兆帕"):
-        return val
-    if u in ("kpa", "千帕"):
-        return val / 1000.0
-    if u in ("pa", "帕斯卡"):
-        return val / 1_000_000.0
-    if u == "bar":
-        return val * 0.1
-    if u == "atm":
-        return val * 0.101325
-    if u == "psi":
-        return val * 0.00689476
-    return val
+def _scale_converter(factors: dict[str, float]) -> Callable[[float, str], float]:
+    def _convert(val: float, unit: str) -> float:
+        return val * factors.get(unit.strip().lower(), 1.0)
+    return _convert
 
 
-def _convert_concentration(val: float, unit: str) -> float:
-    u = unit.strip().lower()
-    if u == "ppb":
-        return val / 1000.0
-    if u == "g/l":
-        return val * 1000.0
-    # ppm 与 mg/L 在稀水溶液中近似 1:1
-    return val
+class _NumericMetricSpec:
+    """单个数值物理量的预编译正则与单位换算规格，避免每次解析重复编译。"""
+
+    def __init__(
+        self,
+        metric_key: str,
+        unit_pattern: str,
+        converter: Callable[[float, str], float],
+        canonical_unit: str,
+    ) -> None:
+        self.metric_key = metric_key
+        self.converter = converter
+        self.canonical_unit = canonical_unit
+        self.pat_range = re.compile(
+            rf"(?P<v1>{_NUM})\s*(?P<u1>{unit_pattern})?{_RANGE_JOIN}"
+            rf"(?P<v2>{_NUM})\s*(?P<u2>{unit_pattern})",
+            re.IGNORECASE,
+        )
+        self.pat_ge = re.compile(rf"{_GE_PREFIX}\s*(?P<v>{_NUM})\s*(?P<u>{unit_pattern})", re.IGNORECASE)
+        self.pat_le = re.compile(rf"{_LE_PREFIX}\s*(?P<v>{_NUM})\s*(?P<u>{unit_pattern})", re.IGNORECASE)
+        self.pat_suffix_ge = re.compile(
+            rf"(?P<v>{_NUM})\s*(?P<u>{unit_pattern})\s*(?:及以上|以上)", re.IGNORECASE,
+        )
+        self.pat_suffix_le = re.compile(
+            rf"(?P<v>{_NUM})\s*(?P<u>{unit_pattern})\s*(?:及以下|以下)", re.IGNORECASE,
+        )
+        self.pat_point = re.compile(rf"(?P<v>{_NUM})\s*(?P<u>{unit_pattern})", re.IGNORECASE)
+
+    def parse(self, text: str, allow_unitless: bool = False) -> Optional[NormalizedBoundary]:
+        s = (text or "").strip()
+        if not s:
+            return None
+
+        m = self.pat_range.search(s)
+        if m:
+            u2 = m.group("u2")
+            a = self.converter(float(m.group("v1")), m.group("u1") or u2)
+            b = self.converter(float(m.group("v2")), u2)
+            lo, hi = (a, b) if a <= b else (b, a)
+            return NormalizedBoundary(
+                metric_key=self.metric_key, min_val=lo, max_val=hi,
+                unit=self.canonical_unit, raw_value=m.group(0),
+            )
+
+        for pat, is_lower in (
+            (self.pat_ge, True),
+            (self.pat_le, False),
+            (self.pat_suffix_ge, True),
+            (self.pat_suffix_le, False),
+        ):
+            m = pat.search(s)
+            if m:
+                v = self.converter(float(m.group("v")), m.group("u"))
+                return NormalizedBoundary(
+                    metric_key=self.metric_key,
+                    min_val=v if is_lower else None,
+                    max_val=None if is_lower else v,
+                    unit=self.canonical_unit,
+                    raw_value=m.group(0),
+                )
+
+        m = self.pat_point.search(s)
+        if m:
+            v = self.converter(float(m.group("v")), m.group("u"))
+            return NormalizedBoundary(
+                metric_key=self.metric_key, min_val=v, max_val=v,
+                unit=self.canonical_unit, raw_value=m.group(0),
+            )
+
+        if allow_unitless:
+            return _parse_bare_interval(s, self.metric_key, self.canonical_unit)
+        return None
 
 
-def _convert_velocity(val: float, unit: str) -> float:
-    u = unit.strip().lower()
-    if u == "cm/s":
-        return val / 100.0
-    if u == "mm/s":
-        return val / 1000.0
-    return val
+def _parse_bare_interval(text: str, metric_key: str, canonical_unit: str) -> Optional[NormalizedBoundary]:
+    """无单位兜底解析：仅在参数名明确指明物理量时调用。"""
+    m = _BARE_RANGE_RE.search(text)
+    if m:
+        a, b = float(m.group("v1")), float(m.group("v2"))
+        lo, hi = (a, b) if a <= b else (b, a)
+        return NormalizedBoundary(
+            metric_key=metric_key, min_val=lo, max_val=hi,
+            unit=canonical_unit, raw_value=m.group(0),
+        )
+    m = _BARE_GE_RE.search(text)
+    if m:
+        return NormalizedBoundary(
+            metric_key=metric_key, min_val=float(m.group("v")),
+            unit=canonical_unit, raw_value=m.group(0),
+        )
+    m = _BARE_LE_RE.search(text)
+    if m:
+        return NormalizedBoundary(
+            metric_key=metric_key, max_val=float(m.group("v")),
+            unit=canonical_unit, raw_value=m.group(0),
+        )
+    m = _BARE_POINT_RE.search(text)
+    if m:
+        v = float(m.group("v"))
+        return NormalizedBoundary(
+            metric_key=metric_key, min_val=v, max_val=v,
+            unit=canonical_unit, raw_value=m.group(0),
+        )
+    return None
+
+
+def _parse_ph(text: str, allow_unitless: bool = False) -> Optional[NormalizedBoundary]:
+    s = (text or "").strip()
+    if not s:
+        return None
+    m = _PH_RANGE_RE.search(s)
+    if m:
+        a, b = float(m.group("v1")), float(m.group("v2"))
+        lo, hi = (a, b) if a <= b else (b, a)
+        return NormalizedBoundary(metric_key="ph", min_val=lo, max_val=hi, unit="pH", raw_value=m.group(0))
+    m = _PH_GE_RE.search(s)
+    if m:
+        return NormalizedBoundary(metric_key="ph", min_val=float(m.group("v")), unit="pH", raw_value=m.group(0))
+    m = _PH_LE_RE.search(s)
+    if m:
+        return NormalizedBoundary(metric_key="ph", max_val=float(m.group("v")), unit="pH", raw_value=m.group(0))
+    m = _PH_POINT_RE.search(s)
+    if m:
+        v = float(m.group("v"))
+        return NormalizedBoundary(metric_key="ph", min_val=v, max_val=v, unit="pH", raw_value=m.group(0))
+    if allow_unitless:
+        return _parse_bare_interval(s, "ph", "pH")
+    return None
+
+
+# 预编译的物理量解析表（不盲目捕获任意 %，防止把腐蚀率百分比误判为浓度）
+_NUMERIC_SPECS: tuple[_NumericMetricSpec, ...] = (
+    _NumericMetricSpec(
+        "temperature_c",
+        r"(?:°\s*[CF]|℃|℉|摄氏度|华氏度|开尔文|(?<=\d)\s*K\b)",
+        _convert_temperature,
+        "°C",
+    ),
+    _NumericMetricSpec(
+        "pressure_mpa",
+        r"(?:GPa|MPa|kPa|Pa|bar|atm|psi|兆帕|千帕|帕斯卡)",
+        _scale_converter(_PRESSURE_FACTORS),
+        "MPa",
+    ),
+    _NumericMetricSpec(
+        "concentration_ppm",
+        r"(?:ppm|ppb|mg/L|mg·L-1|g/L|mol/L)",
+        _scale_converter(_CONCENTRATION_FACTORS),
+        "ppm",
+    ),
+    _NumericMetricSpec(
+        "velocity_ms",
+        r"(?:m/s|cm/s|mm/s)",
+        _scale_converter(_VELOCITY_FACTORS),
+        "m/s",
+    ),
+)
+
+_METRIC_PARSERS: tuple[tuple[str, Callable[[str, bool], Optional[NormalizedBoundary]]], ...] = (
+    *((spec.metric_key, spec.parse) for spec in _NUMERIC_SPECS),
+    ("ph", _parse_ph),
+)
+_METRIC_PARSER_MAP = dict(_METRIC_PARSERS)
 
 
 def _normalize_standard(match: re.Match) -> NormalizedBoundary:
     prefix = match.group("prefix").upper()
     code = match.group("code").upper()
     year = (match.group("year") or "").strip()
-    # 如果 code 尾部误吞了 4 位年份（如 GB/T 150-2024），拆分出来
     if not year:
-        m_tail = re.match(r"^(?P<base>.+)-(?P<yr>(?:19|20)\d{2})$", code)
+        m_tail = _STD_TAIL_YEAR_RE.match(code)
         if m_tail:
             code = m_tail.group("base")
             year = m_tail.group("yr")
@@ -174,177 +333,9 @@ def _infer_metric_from_param(parameter: str) -> Optional[str]:
     p = (parameter or "").strip().lower()
     if not p:
         return None
-    if any(k in p for k in ("温", "temp")):
-        return "temperature_c"
-    if any(k in p for k in ("压", "press")):
-        return "pressure_mpa"
-    if "ph" in p or "酸碱" in p:
-        return "ph"
-    if any(k in p for k in ("浓度", "含量", "氯离子", "conc", "cl-")):
-        return "concentration_ppm"
-    if any(k in p for k in ("流速", "速度", "velocity", "flow")):
-        return "velocity_ms"
-    if any(k in p for k in ("标准", "规范", "standard", "规程")):
-        return "standard_code"
-    return None
-
-
-def _parse_numeric_interval(
-    text: str,
-    metric_key: str,
-    unit_pattern: str,
-    converter,
-    canonical_unit: str,
-    allow_unitless: bool = False,
-) -> Optional[NormalizedBoundary]:
-    """从文本中解析指定物理量的区间、单边不等式或点值。"""
-    s = (text or "").strip()
-    if not s:
-        return None
-
-    # 1. 显式双端区间：如 "20°C ~ 80°C" / "20 ~ 80°C" / "-10~50℃"
-    pat_range = re.compile(
-        rf"(?P<v1>{_NUM})\s*(?P<u1>{unit_pattern})?"
-        rf"\s*(?:[~～—–]|至|到|-(?=\s*{_NUM}))\s*"
-        rf"(?P<v2>{_NUM})\s*(?P<u2>{unit_pattern})",
-        re.IGNORECASE,
-    )
-    m = pat_range.search(s)
-    if m:
-        u2 = m.group("u2")
-        u1 = m.group("u1") or u2
-        a = converter(float(m.group("v1")), u1)
-        b = converter(float(m.group("v2")), u2)
-        lo, hi = (a, b) if a <= b else (b, a)
-        return NormalizedBoundary(
-            metric_key=metric_key, min_val=lo, max_val=hi,
-            unit=canonical_unit, raw_value=m.group(0),
-        )
-
-    # 2. 单边前缀不等式：如 ">= 150°C"、"低于 80°C"、"不超过 2.5 MPa"
-    pat_ge = re.compile(
-        rf"{_GE_PREFIX}\s*(?P<v>{_NUM})\s*(?P<u>{unit_pattern})",
-        re.IGNORECASE,
-    )
-    m = pat_ge.search(s)
-    if m:
-        v = converter(float(m.group("v")), m.group("u"))
-        return NormalizedBoundary(
-            metric_key=metric_key, min_val=v, max_val=None,
-            unit=canonical_unit, raw_value=m.group(0),
-        )
-
-    pat_le = re.compile(
-        rf"{_LE_PREFIX}\s*(?P<v>{_NUM})\s*(?P<u>{unit_pattern})",
-        re.IGNORECASE,
-    )
-    m = pat_le.search(s)
-    if m:
-        v = converter(float(m.group("v")), m.group("u"))
-        return NormalizedBoundary(
-            metric_key=metric_key, min_val=None, max_val=v,
-            unit=canonical_unit, raw_value=m.group(0),
-        )
-
-    # 3. 后缀型单边不等式：如 "150°C以上" / "80℃以下"
-    pat_suffix_ge = re.compile(
-        rf"(?P<v>{_NUM})\s*(?P<u>{unit_pattern})\s*(?:及以上|以上)",
-        re.IGNORECASE,
-    )
-    m = pat_suffix_ge.search(s)
-    if m:
-        v = converter(float(m.group("v")), m.group("u"))
-        return NormalizedBoundary(
-            metric_key=metric_key, min_val=v, max_val=None,
-            unit=canonical_unit, raw_value=m.group(0),
-        )
-
-    pat_suffix_le = re.compile(
-        rf"(?P<v>{_NUM})\s*(?P<u>{unit_pattern})\s*(?:及以下|以下)",
-        re.IGNORECASE,
-    )
-    m = pat_suffix_le.search(s)
-    if m:
-        v = converter(float(m.group("v")), m.group("u"))
-        return NormalizedBoundary(
-            metric_key=metric_key, min_val=None, max_val=v,
-            unit=canonical_unit, raw_value=m.group(0),
-        )
-
-    # 4. 带单位单点值：如 "150°C"、"2.5 MPa"
-    pat_point = re.compile(
-        rf"(?P<v>{_NUM})\s*(?P<u>{unit_pattern})",
-        re.IGNORECASE,
-    )
-    m = pat_point.search(s)
-    if m:
-        v = converter(float(m.group("v")), m.group("u"))
-        return NormalizedBoundary(
-            metric_key=metric_key, min_val=v, max_val=v,
-            unit=canonical_unit, raw_value=m.group(0),
-        )
-
-    # 5. 无单位兜底（仅当 parameter 明确指明了物理量时启用，例如 parameter="工作温度", value_range="20~80"）
-    if allow_unitless:
-        pat_bare_range = re.compile(
-            rf"(?P<v1>{_NUM})\s*(?:[~～—–]|至|到|-(?=\s*{_NUM}))\s*(?P<v2>{_NUM})"
-        )
-        m = pat_bare_range.search(s)
-        if m:
-            a, b = float(m.group("v1")), float(m.group("v2"))
-            lo, hi = (a, b) if a <= b else (b, a)
-            return NormalizedBoundary(
-                metric_key=metric_key, min_val=lo, max_val=hi,
-                unit=canonical_unit, raw_value=m.group(0),
-            )
-        m_ge = re.search(rf"{_GE_PREFIX}\s*(?P<v>{_NUM})", s)
-        if m_ge:
-            return NormalizedBoundary(
-                metric_key=metric_key, min_val=float(m_ge.group("v")), max_val=None,
-                unit=canonical_unit, raw_value=m_ge.group(0),
-            )
-        m_le = re.search(rf"{_LE_PREFIX}\s*(?P<v>{_NUM})", s)
-        if m_le:
-            return NormalizedBoundary(
-                metric_key=metric_key, min_val=None, max_val=float(m_le.group("v")),
-                unit=canonical_unit, raw_value=m_le.group(0),
-            )
-        m_pt = re.search(rf"(?P<v>{_NUM})", s)
-        if m_pt:
-            v = float(m_pt.group("v"))
-            return NormalizedBoundary(
-                metric_key=metric_key, min_val=v, max_val=v,
-                unit=canonical_unit, raw_value=m_pt.group(0),
-            )
-
-    return None
-
-
-def _parse_ph(text: str, allow_bare: bool = False) -> Optional[NormalizedBoundary]:
-    s = (text or "").strip()
-    if not s:
-        return None
-    # pH 范围：如 "pH 3~5"、"pH=2.5-4.5"、"pH值 6 至 8"
-    m = re.search(
-        rf"pH(?:值)?\s*(?:=|为|:|：)?\s*(?P<v1>{_NUM})\s*(?:[~～—–]|至|到|-)\s*(?P<v2>{_NUM})",
-        s, re.IGNORECASE,
-    )
-    if m:
-        a, b = float(m.group("v1")), float(m.group("v2"))
-        lo, hi = (a, b) if a <= b else (b, a)
-        return NormalizedBoundary(metric_key="ph", min_val=lo, max_val=hi, unit="pH", raw_value=m.group(0))
-    m = re.search(rf"pH(?:值)?\s*{_GE_PREFIX}\s*(?P<v>{_NUM})", s, re.IGNORECASE)
-    if m:
-        return NormalizedBoundary(metric_key="ph", min_val=float(m.group("v")), unit="pH", raw_value=m.group(0))
-    m = re.search(rf"pH(?:值)?\s*{_LE_PREFIX}\s*(?P<v>{_NUM})", s, re.IGNORECASE)
-    if m:
-        return NormalizedBoundary(metric_key="ph", max_val=float(m.group("v")), unit="pH", raw_value=m.group(0))
-    m = re.search(rf"pH(?:值)?\s*(?:=|为|:|：)?\s*(?P<v>{_NUM})", s, re.IGNORECASE)
-    if m:
-        v = float(m.group("v"))
-        return NormalizedBoundary(metric_key="ph", min_val=v, max_val=v, unit="pH", raw_value=m.group(0))
-    if allow_bare:
-        return _parse_numeric_interval(s, "ph", r"pH", lambda v, _: v, "pH", allow_unitless=True)
+    for metric_key, keywords in _PARAM_KEYWORDS:
+        if any(k in p for k in keywords):
+            return metric_key
     return None
 
 
@@ -358,58 +349,21 @@ def parse_boundary_condition(parameter: str, value_range: str) -> Optional[Norma
     inferred = _infer_metric_from_param(param)
 
     # 优先检测标准号
-    if inferred == "standard_code" or _STD_PATTERN.search(val):
-        m = _STD_PATTERN.search(val)
-        if m:
-            nb = _normalize_standard(m)
-            return NormalizedBoundary(
-                metric_key=nb.metric_key,
-                standard_code=nb.standard_code,
-                standard_family=nb.standard_family,
-                standard_year=nb.standard_year,
-                raw_parameter=param,
-                raw_value=val,
-            )
+    m_std = _STD_PATTERN.search(val)
+    if m_std and (inferred in (None, "standard_code")):
+        return replace(_normalize_standard(m_std), raw_parameter=param, raw_value=val)
 
-    parsers = [
-        ("temperature_c", lambda bare: _parse_numeric_interval(
-            val, "temperature_c", _TEMP_UNIT, _convert_temperature, "°C", allow_unitless=bare)),
-        ("pressure_mpa", lambda bare: _parse_numeric_interval(
-            val, "pressure_mpa", _PRESS_UNIT, _convert_pressure, "MPa", allow_unitless=bare)),
-        ("concentration_ppm", lambda bare: _parse_numeric_interval(
-            val, "concentration_ppm", _CONC_UNIT, _convert_concentration, "ppm", allow_unitless=bare)),
-        ("velocity_ms", lambda bare: _parse_numeric_interval(
-            val, "velocity_ms", _VEL_UNIT, _convert_velocity, "m/s", allow_unitless=bare)),
-        ("ph", lambda bare: _parse_ph(val, allow_bare=bare)),
-    ]
-
-    # 如果参数名明确给出了物理量类型，优先匹配并允许无单位兜底
-    if inferred:
-        for key, fn in parsers:
-            if key == inferred:
-                res = fn(True)
-                if res is not None:
-                    return NormalizedBoundary(
-                        metric_key=res.metric_key,
-                        min_val=res.min_val,
-                        max_val=res.max_val,
-                        unit=res.unit,
-                        raw_parameter=param,
-                        raw_value=val,
-                    )
-
-    # 未指明参数名时，只根据显式单位解析（防止把无关数字误认成物理量）
-    for _key, fn in parsers:
-        res = fn(False)
+    # 参数名明确给出物理量时优先按该物理量解析（允许无单位兜底）
+    if inferred and inferred in _METRIC_PARSER_MAP:
+        res = _METRIC_PARSER_MAP[inferred](val, True)
         if res is not None:
-            return NormalizedBoundary(
-                metric_key=res.metric_key,
-                min_val=res.min_val,
-                max_val=res.max_val,
-                unit=res.unit,
-                raw_parameter=param,
-                raw_value=val,
-            )
+            return replace(res, raw_parameter=param, raw_value=val)
+
+    # 未指明参数名时仅按显式单位解析，避免误捕无关数字
+    for _key, parser in _METRIC_PARSERS:
+        res = parser(val, False)
+        if res is not None:
+            return replace(res, raw_parameter=param, raw_value=val)
     return None
 
 
@@ -420,40 +374,17 @@ def extract_query_conditions(query: str) -> list[NormalizedBoundary]:
         return []
 
     found: list[NormalizedBoundary] = []
+    for _key, parser in _METRIC_PARSERS:
+        res = parser(q, False)
+        if res is not None:
+            found.append(res)
 
-    # 1. 温度
-    t = _parse_numeric_interval(q, "temperature_c", _TEMP_UNIT, _convert_temperature, "°C", allow_unitless=False)
-    if t is not None:
-        found.append(t)
-
-    # 2. 压力
-    p = _parse_numeric_interval(q, "pressure_mpa", _PRESS_UNIT, _convert_pressure, "MPa", allow_unitless=False)
-    if p is not None:
-        found.append(p)
-
-    # 3. 浓度
-    c = _parse_numeric_interval(q, "concentration_ppm", _CONC_UNIT, _convert_concentration, "ppm", allow_unitless=False)
-    if c is not None:
-        found.append(c)
-
-    # 4. 流速
-    v = _parse_numeric_interval(q, "velocity_ms", _VEL_UNIT, _convert_velocity, "m/s", allow_unitless=False)
-    if v is not None:
-        found.append(v)
-
-    # 5. pH
-    ph = _parse_ph(q, allow_bare=False)
-    if ph is not None:
-        found.append(ph)
-
-    # 6. 标准号（可能出现多个标准号，逐条记录）
     seen_std: set[str] = set()
     for m in _STD_PATTERN.finditer(q):
         nb = _normalize_standard(m)
         if nb.standard_code not in seen_std:
             seen_std.add(nb.standard_code)
             found.append(nb)
-
     return found
 
 
@@ -467,6 +398,7 @@ def parse_boundaries_from_card_text(card_text: str) -> list[NormalizedBoundary]:
     line = m.group(1).strip()
     if not line or line == "未标注":
         return []
+
     out: list[NormalizedBoundary] = []
     for seg in re.split(r"[;；]", line):
         seg = seg.strip()
@@ -503,15 +435,7 @@ def boundaries_from_dicts(items: Iterable[dict | Any]) -> list[NormalizedBoundar
         if metric_key == "standard_code" and d.get("standard_code"):
             m = _STD_PATTERN.search(str(d["standard_code"]))
             if m:
-                nb = _normalize_standard(m)
-                out.append(NormalizedBoundary(
-                    metric_key="standard_code",
-                    standard_code=nb.standard_code,
-                    standard_family=nb.standard_family,
-                    standard_year=nb.standard_year,
-                    raw_parameter=param,
-                    raw_value=val,
-                ))
+                out.append(replace(_normalize_standard(m), raw_parameter=param, raw_value=val))
                 continue
 
         if metric_key and (d.get("min_val") is not None or d.get("max_val") is not None):
@@ -551,14 +475,8 @@ def _intervals_overlap(
     c_min: Optional[float], c_max: Optional[float],
 ) -> bool:
     """判定闭区间 [q_min, q_max] 与 [c_min, c_max] 是否存在交集（None 表示无界）。"""
-    lo = max(
-        q_min if q_min is not None else -math.inf,
-        c_min if c_min is not None else -math.inf,
-    )
-    hi = min(
-        q_max if q_max is not None else math.inf,
-        c_max if c_max is not None else math.inf,
-    )
+    lo = max(q_min if q_min is not None else -math.inf, c_min if c_min is not None else -math.inf)
+    hi = min(q_max if q_max is not None else math.inf, c_max if c_max is not None else math.inf)
     return lo <= hi + _EPS
 
 
@@ -568,12 +486,9 @@ def check_boundary_compatibility(
 ) -> BoundaryCheckResult:
     """确定性工况兼容性校验（Conditional Gate）。
 
-    规则：
-    - 查询未包含显式工况，或卡片未约束该物理量 → 放行（不误杀）。
-    - 同物理量（如 temperature_c / pressure_mpa / ph / concentration_ppm / velocity_ms）：
-      若卡片在同一物理量下有多条条件，只要至少一条与查询区间相交即放行；全部无交集则判越界。
-    - 标准号（standard_code）：同标准族但显式年份不同（如 GB/T 150-2024 vs GB/T 150-2011）
-      判为版本越界。
+    - 查询无显式工况，或卡片未约束该物理量 → 放行。
+    - 同数值物理量：卡片多条条件满足任一相交即放行，全部无交集则判越界。
+    - 标准号：同标准族且显式年份不同（如 GB/T 150-2024 vs GB/T 150-2011）判越界。
     """
     q_list = list(query_conditions or [])
     c_list = list(card_conditions or [])
@@ -591,7 +506,6 @@ def check_boundary_compatibility(
             continue
 
         if qc.metric_key == "standard_code":
-            # 仅当同标准族且双方都声明了版本年份、但年份不一致时判冲突
             if qc.standard_family and qc.standard_year:
                 same_family = [
                     cc for cc in same_metric_cards
@@ -609,7 +523,6 @@ def check_boundary_compatibility(
                     matched.append("standard_code")
             continue
 
-        # 数值物理量区间相交校验
         overlapped = any(
             _intervals_overlap(qc.min_val, qc.max_val, cc.min_val, cc.max_val)
             for cc in same_metric_cards

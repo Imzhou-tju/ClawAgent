@@ -130,7 +130,7 @@ from .state import (
     REVISE,
     ResearchStateDict,
 )
-from ..dualkb.cards import TIER_STAGING
+from ..dualkb.cards import TIER_STAGING, format_staging_tier_tag
 
 # 单条来源正文存进 source_texts 的最大长度
 MAX_SOURCE_TEXT_CHARS = 4000
@@ -590,13 +590,12 @@ async def researcher_node(state: ResearchStateDict) -> ResearchStateDict:
     def _tier_tag(r: dict) -> str:
         """Tier-2 卡片显式信任标签：不让动态池内容和权威来源混在一起喂模型。"""
         if r.get("kb_tier") == TIER_STAGING:
-            if r.get("boundary_mismatch"):
-                reason = r.get("boundary_mismatch_reason", "工况不匹配")
-                return (
-                    f" [Tier-2-工况越界警告: {reason} | 仅供参考 | "
-                    f"卡片ID: {r.get('card_id','')}]"
-                )
-            return f" [Tier-2: 历史调研沉淀-待人工复核 | 卡片ID: {r.get('card_id','')}]"
+            mismatch = (
+                r.get("boundary_mismatch_reason", "工况不匹配")
+                if r.get("boundary_mismatch")
+                else ""
+            )
+            return " " + format_staging_tier_tag(str(r.get("card_id", "")), mismatch)
         return ""
 
     results_text = "\n\n".join(

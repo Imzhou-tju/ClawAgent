@@ -19,7 +19,6 @@ import asyncio
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
-from urllib.parse import urlparse
 
 from .. import config
 from .cards import CitationSource
@@ -30,17 +29,6 @@ from .dual_store import DualKnowledgeStore, extract_domain, get_dual_store
 _USABLE_CLAIM_STATUS = ("SUPPORTED", "PARTIALLY_SUPPORTED")
 # 触发回写的外部来源类型；staging_card 是双库自身产物，不作为新卡的信源
 _EXTERNAL_SOURCE_TYPES = ("web", "academic")
-
-
-def _domain_of(url: str, provider: str = "") -> str:
-    raw = (url or "").strip()
-    if raw:
-        host = urlparse(raw).netloc.lower()
-        if host.startswith("www."):
-            host = host[4:]
-        if host:
-            return host
-    return (provider or "").strip().lower()
 
 
 def build_candidate_cards(state: dict) -> list[dict]:
@@ -91,7 +79,7 @@ def build_candidate_cards(state: dict) -> list[dict]:
             src = src_by_id.get(ev.get("source_id", ""))
             if not src or src.get("source_type") not in _EXTERNAL_SOURCE_TYPES:
                 continue
-            domain = _domain_of(src.get("url", ""), src.get("provider", ""))
+            domain = extract_domain(src.get("url", ""), src.get("provider", ""))
             if not domain or domain in seen_domains:
                 continue
             seen_domains.add(domain)

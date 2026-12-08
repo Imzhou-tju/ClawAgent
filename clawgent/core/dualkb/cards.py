@@ -24,7 +24,7 @@ from pydantic import BaseModel, Field
 
 from .. import config
 from .boundary import parse_boundary_condition
-from .source_dedup import evaluate_independent_sources
+from .source_dedup import evaluate_independent_sources, normalize_domain
 
 # 卡片状态机：STAGING（动态池可召回）→ PROMOTED（已进 Golden KB）；
 # CONFLICT_PENDING（冲突熔断，暂停召回，等人工裁决）；EXPIRED（归档淘汰）。
@@ -120,8 +120,15 @@ class KnowledgeCard(BaseModel):
 
 
 def independent_domains(citations: List[CitationSource]) -> set:
-    """独立信源去重：按 domain 归并，同一根域名/数据源只算 1 个。"""
-    return {c.domain.strip().lower() for c in citations if c.domain.strip()}
+    """独立信源去重：按根域名归并，同一根域名/数据源只算 1 个。"""
+    return {normalize_domain(c.domain) for c in citations if c.domain.strip()}
+
+
+def format_staging_tier_tag(card_id: str, mismatch_reason: str = "") -> str:
+    """Tier-2 卡片信任分级标签的单一事实源（供读路径与调研抽取 Prompt 共用）。"""
+    if mismatch_reason:
+        return f"[Tier-2-工况越界警告: {mismatch_reason} | 仅供参考 | 卡片ID: {card_id}]"
+    return f"[Tier-2: 历史调研沉淀-待人工复核 | 卡片ID: {card_id}]"
 
 
 def make_card_id(standardized_query: str) -> str:

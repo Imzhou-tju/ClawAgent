@@ -53,10 +53,11 @@ from .cards import (
     CitationSource,
     KnowledgeCard,
     card_metadata,
+    format_staging_tier_tag,
     make_card_id,
     render_card_text,
 )
-from .source_dedup import evaluate_independent_sources
+from .source_dedup import evaluate_independent_sources, normalize_domain
 from .store import KnowledgeCardStore, get_card_store
 
 # 向量库返回的是距离分（与 vector_store.py 的 1 - distance 回退口径一致），
@@ -69,20 +70,13 @@ def _to_similarity(distance: float) -> float:
 
 
 def extract_domain(url: str, provider: str = "") -> str:
-    """独立信源标识：优先根域名，无 URL 时退到 provider / 来源类型。
-
-    同一篇标准被多个网站转载时根域名不同，仍会被计为多个独立信源 ——
-    这是该口径的已知边界：域名去重防不住「同源不同站」，更严的做法是
-    按标题+摘要指纹归并（未实现，见设计文档「已知边界」）。
-    """
+    """独立信源标识：优先根域名（去 www.），无 URL 时退到 provider / 来源类型。"""
     raw = (url or "").strip()
     if raw:
-        host = urlparse(raw).netloc.lower()
-        if host.startswith("www."):
-            host = host[4:]
+        host = normalize_domain(urlparse(raw).netloc)
         if host:
             return host
-    return (provider or "").strip().lower()
+    return normalize_domain(provider)
 
 
 def decay_factor(age_days: float, hit_count: int) -> float:
@@ -171,13 +165,55 @@ class DualKnowledgeStore:
             return BoundaryCheckResult(compatible=True)
         return check_boundary_compatibility(query_conditions, card_conds)
 
+    def _score_staging_hits(
+        self,
+        staging_hits: list[tuple],
+        query_conditions: list[NormalizedBoundary],
+        now: datetime,
+    ) -> list[dict]:
+        """统一执行 Staging 候选的过期过滤、工况校验门与衰减打分。"""
+        scored: list[dict] = []
+        now_ts = now.timestamp()
+        for doc, score in staging_hits:
+            meta = getattr(doc, "metadata", {}) or {}
+            expires_ts = float(meta.get("expires_at_ts", 0) or 0)
+            if expires_ts and expires_ts <= now_ts:
+                continue
+
+            check = self._check_staging_boundary(doc, meta, query_conditions)
+            mismatch_penalty = 1.0
+            if not check.compatible:
+                emit(KNOWLEDGE_CARD, status=STATUS_DEGRADED, metadata={
+                    "card_id": str(meta.get("card_id", "")),
+                    "result": "BOUNDARY_FILTERED",
+                    "mode": config.DUAL_KB_BOUNDARY_MISMATCH_MODE,
+                    "reason": check.reason[:200],
+                })
+                if config.DUAL_KB_BOUNDARY_MISMATCH_MODE != "downgrade":
+                    continue  # 默认 drop：硬剔除工况越界卡片
+                mismatch_penalty = config.DUAL_KB_BOUNDARY_MISMATCH_PENALTY
+
+            created_ts = float(meta.get("created_at_ts", 0) or 0)
+            age_days = max(0.0, (now_ts - created_ts) / 86400.0) if created_ts else 0.0
+            hit_count = int(meta.get("hit_count", 0) or 0)
+            sim = _to_similarity(score)
+            decay = decay_factor(age_days, hit_count)
+            scored.append({
+                "doc": doc,
+                "meta": meta,
+                "tier": TIER_STAGING,
+                "alpha": config.DUAL_KB_ALPHA_STAGING,
+                "decay": decay,
+                "raw_score": sim,
+                "final_score": sim * config.DUAL_KB_ALPHA_STAGING * decay * mismatch_penalty,
+                "boundary_mismatch": not check.compatible,
+                "boundary_mismatch_reason": check.reason,
+            })
+        return scored
+
     async def retrieve_with_decay(self, query: str, top_k: int | None = None
                                   ) -> list[dict]:
-        """双库并发召回 → 工况边界硬过滤 → 权威度 × 时间衰减打分 → 排序截断。
-
-        Staging 只召回 STAGING 且未过期的卡片；过期卡片及工况越界卡片（drop 模式）
-        在这一步被确定性拦截，防止高向量相似度把异工况参数喂给模型。
-        """
+        """双库并发召回 → 工况边界硬过滤 → 权威度 × 时间衰减打分 → 排序截断。"""
         top_k = top_k or config.DUAL_KB_RETRIEVE_TOP_K
         now = datetime.now(timezone.utc)
         query_conditions = (
@@ -185,7 +221,7 @@ class DualKnowledgeStore:
             if config.DUAL_KB_BOUNDARY_FILTER_ENABLED
             else []
         )
-        # 有显式工况条件时适度扩大 Staging 初召回池，避免越界卡挤占正确工况卡名额
+        # 有显式工况条件时扩大 Staging 初召回池，避免越界卡挤占正确工况卡名额
         staging_fetch_k = max(top_k * 3, 6) if query_conditions else top_k * 2
 
         golden_hits: list[tuple] = []
@@ -204,56 +240,25 @@ class DualKnowledgeStore:
         golden_hits = golden_hits if isinstance(golden_hits, list) else []
         staging_hits = staging_hits if isinstance(staging_hits, list) else []
 
-        candidates: list[dict] = []
-        for doc, score in golden_hits:
-            candidates.append({
+        candidates: list[dict] = [
+            {
                 "doc": doc, "tier": TIER_GOLDEN, "alpha": 1.0,
                 "decay": 1.0, "raw_score": _to_similarity(score),
                 "final_score": _to_similarity(score),
                 "boundary_mismatch": False, "boundary_mismatch_reason": "",
-            })
-        for doc, score in staging_hits:
-            meta = getattr(doc, "metadata", {}) or {}
-            expires_ts = float(meta.get("expires_at_ts", 0) or 0)
-            if expires_ts and expires_ts <= now.timestamp():
-                continue  # 已过期：不参与线上召回
-
-            check = self._check_staging_boundary(doc, meta, query_conditions)
-            mismatch_penalty = 1.0
-            if not check.compatible:
-                emit(KNOWLEDGE_CARD, status=STATUS_DEGRADED, metadata={
-                    "card_id": str(meta.get("card_id", "")),
-                    "result": "BOUNDARY_FILTERED",
-                    "mode": config.DUAL_KB_BOUNDARY_MISMATCH_MODE,
-                    "reason": check.reason[:200],
-                })
-                if config.DUAL_KB_BOUNDARY_MISMATCH_MODE != "downgrade":
-                    continue  # 默认 drop：硬剔除工况越界卡片
-                mismatch_penalty = config.DUAL_KB_BOUNDARY_MISMATCH_PENALTY
-
-            created_ts = float(meta.get("created_at_ts", 0) or 0)
-            age_days = max(0.0, (now.timestamp() - created_ts) / 86400.0) if created_ts else 0.0
-            hit_count = int(meta.get("hit_count", 0) or 0)
-            sim = _to_similarity(score)
-            decay = decay_factor(age_days, hit_count)
-            candidates.append({
-                "doc": doc, "tier": TIER_STAGING, "alpha": config.DUAL_KB_ALPHA_STAGING,
-                "decay": decay, "raw_score": sim,
-                "final_score": sim * config.DUAL_KB_ALPHA_STAGING * decay * mismatch_penalty,
-                "boundary_mismatch": not check.compatible,
-                "boundary_mismatch_reason": check.reason,
-            })
+            }
+            for doc, score in golden_hits
+        ]
+        for item in self._score_staging_hits(staging_hits, query_conditions, now):
+            item.pop("meta", None)
+            candidates.append(item)
 
         candidates.sort(key=lambda c: c["final_score"], reverse=True)
         return candidates[:top_k]
 
     async def staging_candidates_for_search(self, query: str, top_k: int | None = None
                                             ) -> list[dict]:
-        """给研究链路 hybrid_search 用的 Staging 通道（带工况硬过滤与衰减排序）。
-
-        返回 dict 与 tavily/rag 结果同构，直接并入 merged 列表；
-        kb_tier / card_id 供 researcher 打信任标签、compiler 回填命中。
-        """
+        """给研究链路 hybrid_search 用的 Staging 通道（带工况硬过滤与衰减排序）。"""
         top_k = top_k or config.DUAL_KB_RETRIEVE_TOP_K
         now = datetime.now(timezone.utc)
         query_conditions = (
@@ -271,44 +276,21 @@ class DualKnowledgeStore:
             return []
 
         out: list[dict] = []
-        for doc, score in hits:
-            meta = getattr(doc, "metadata", {}) or {}
-            expires_ts = float(meta.get("expires_at_ts", 0) or 0)
-            if expires_ts and expires_ts <= now.timestamp():
-                continue
-
-            check = self._check_staging_boundary(doc, meta, query_conditions)
-            mismatch_penalty = 1.0
-            if not check.compatible:
-                emit(KNOWLEDGE_CARD, status=STATUS_DEGRADED, metadata={
-                    "card_id": str(meta.get("card_id", "")),
-                    "result": "BOUNDARY_FILTERED",
-                    "mode": config.DUAL_KB_BOUNDARY_MISMATCH_MODE,
-                    "reason": check.reason[:200],
-                })
-                if config.DUAL_KB_BOUNDARY_MISMATCH_MODE != "downgrade":
-                    continue
-                mismatch_penalty = config.DUAL_KB_BOUNDARY_MISMATCH_PENALTY
-
-            created_ts = float(meta.get("created_at_ts", 0) or 0)
-            age_days = max(0.0, (now.timestamp() - created_ts) / 86400.0) if created_ts else 0.0
-            hit_count = int(meta.get("hit_count", 0) or 0)
-            sim = _to_similarity(score)
-            final = sim * config.DUAL_KB_ALPHA_STAGING * decay_factor(age_days, hit_count) * mismatch_penalty
-            card_id = str(meta.get("card_id", ""))
+        for item in self._score_staging_hits(hits, query_conditions, now):
+            card_id = str(item["meta"].get("card_id", ""))
             entry = {
                 "url": f"local://card:{card_id}",
                 "title": f"知识卡片 {card_id}（历史调研沉淀）",
-                "snippet": getattr(doc, "page_content", "") or "",
+                "snippet": getattr(item["doc"], "page_content", "") or "",
                 "search_query": query,
                 "source": "staging_card",
                 "kb_tier": TIER_STAGING,
                 "card_id": card_id,
-                "score": final,
+                "score": item["final_score"],
             }
-            if not check.compatible:
+            if item["boundary_mismatch"]:
                 entry["boundary_mismatch"] = True
-                entry["boundary_mismatch_reason"] = check.reason
+                entry["boundary_mismatch_reason"] = item["boundary_mismatch_reason"]
             out.append(entry)
 
         out.sort(key=lambda item: item["score"], reverse=True)
@@ -316,11 +298,7 @@ class DualKnowledgeStore:
 
     @staticmethod
     def format_tiered_context(ranked_items: list[dict]) -> str:
-        """组装带显式信任等级隔离标签的 Prompt 上下文。
-
-        Tier-2 必须带卡片 ID：报告引用它才能回填 hit_count，
-        人工复核时也能按 ID 反查到 SQL 里的信源列表。
-        """
+        """组装带显式信任等级隔离标签的 Prompt 上下文。"""
         blocks: list[str] = []
         for idx, item in enumerate(ranked_items, 1):
             doc = item.get("doc")
@@ -329,14 +307,12 @@ class DualKnowledgeStore:
                 tag = "[Tier-1: 核心权威标准库]"
             else:
                 card_id = (getattr(doc, "metadata", {}) or {}).get("card_id", "")
-                if item.get("boundary_mismatch"):
-                    reason = item.get("boundary_mismatch_reason", "工况不匹配")
-                    tag = (
-                        f"[Tier-2-工况越界警告: {reason} | 仅供参考 | "
-                        f"卡片ID: {card_id}]"
-                    )
-                else:
-                    tag = f"[Tier-2: 历史调研沉淀-待人工复核 | 卡片ID: {card_id}]"
+                mismatch = (
+                    item.get("boundary_mismatch_reason", "工况不匹配")
+                    if item.get("boundary_mismatch")
+                    else ""
+                )
+                tag = format_staging_tier_tag(card_id, mismatch)
             blocks.append(
                 f"--- 证据 #{idx} {tag} (综合得分: {item.get('final_score', 0.0):.3f}) ---\n{content}")
         return "\n\n".join(blocks)
