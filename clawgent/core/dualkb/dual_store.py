@@ -34,6 +34,15 @@ from ..audit import (
     STATUS_SUCCESS,
     emit,
 )
+from .boundary import (
+    BoundaryCheckResult,
+    NormalizedBoundary,
+    boundaries_from_dicts,
+    boundaries_from_metadata_json,
+    check_boundary_compatibility,
+    extract_query_conditions,
+    parse_boundaries_from_card_text,
+)
 from .cards import (
     STATUS_CONFLICT_PENDING,
     STATUS_STAGING,
@@ -47,6 +56,7 @@ from .cards import (
     make_card_id,
     render_card_text,
 )
+from .source_dedup import evaluate_independent_sources
 from .store import KnowledgeCardStore, get_card_store
 
 # 向量库返回的是距离分（与 vector_store.py 的 1 - distance 回退口径一致），
@@ -124,15 +134,59 @@ class DualKnowledgeStore:
 
     # ==================== 读路径 ====================
 
+    def _resolve_card_boundaries(self, doc: Any, meta: dict) -> list[NormalizedBoundary]:
+        """三层回退读取卡片结构化工况边界：
+        1. 向量 metadata 中的 boundary_conditions_json（零 SQL 开销）
+        2. SQLite 卡片表中的 boundary_conditions
+        3. 历史旧卡片正文中的「适用工况: ...」文本兜底解析
+        """
+        raw_meta = meta.get("boundary_conditions_json")
+        if raw_meta:
+            parsed = boundaries_from_metadata_json(raw_meta)
+            if parsed:
+                return parsed
+
+        card_id = str(meta.get("card_id", "") or "")
+        if card_id:
+            row = self.cards.get_card(card_id)
+            if row and row.get("boundary_conditions"):
+                parsed = boundaries_from_dicts(_loads(row.get("boundary_conditions")))
+                if parsed:
+                    return parsed
+
+        content = getattr(doc, "page_content", "") or ""
+        return parse_boundaries_from_card_text(content)
+
+    def _check_staging_boundary(
+        self,
+        doc: Any,
+        meta: dict,
+        query_conditions: list[NormalizedBoundary],
+    ) -> BoundaryCheckResult:
+        """读前确定性工况校验门（Conditional Gate）。"""
+        if not config.DUAL_KB_BOUNDARY_FILTER_ENABLED or not query_conditions:
+            return BoundaryCheckResult(compatible=True)
+        card_conds = self._resolve_card_boundaries(doc, meta)
+        if not card_conds:
+            return BoundaryCheckResult(compatible=True)
+        return check_boundary_compatibility(query_conditions, card_conds)
+
     async def retrieve_with_decay(self, query: str, top_k: int | None = None
                                   ) -> list[dict]:
-        """双库并发召回 → 权威度 × 时间衰减打分 → 排序截断。
+        """双库并发召回 → 工况边界硬过滤 → 权威度 × 时间衰减打分 → 排序截断。
 
-        Staging 只召回 STAGING 且未过期的卡片；过期卡片即使还在集合里
-        也会在这一步被滤掉（向量侧不过滤，避免依赖 Chroma 的数值比较语法）。
+        Staging 只召回 STAGING 且未过期的卡片；过期卡片及工况越界卡片（drop 模式）
+        在这一步被确定性拦截，防止高向量相似度把异工况参数喂给模型。
         """
         top_k = top_k or config.DUAL_KB_RETRIEVE_TOP_K
         now = datetime.now(timezone.utc)
+        query_conditions = (
+            extract_query_conditions(query)
+            if config.DUAL_KB_BOUNDARY_FILTER_ENABLED
+            else []
+        )
+        # 有显式工况条件时适度扩大 Staging 初召回池，避免越界卡挤占正确工况卡名额
+        staging_fetch_k = max(top_k * 3, 6) if query_conditions else top_k * 2
 
         golden_hits: list[tuple] = []
         staging_hits: list[tuple] = []
@@ -141,7 +195,7 @@ class DualKnowledgeStore:
                 asyncio.to_thread(self.golden.similarity_search_with_score,
                                   query, top_k * 2),
                 asyncio.to_thread(self.staging.similarity_search_with_score,
-                                  query, top_k * 2,
+                                  query, staging_fetch_k,
                                   {"status": STATUS_STAGING}),
                 return_exceptions=True,
             )
@@ -156,12 +210,27 @@ class DualKnowledgeStore:
                 "doc": doc, "tier": TIER_GOLDEN, "alpha": 1.0,
                 "decay": 1.0, "raw_score": _to_similarity(score),
                 "final_score": _to_similarity(score),
+                "boundary_mismatch": False, "boundary_mismatch_reason": "",
             })
         for doc, score in staging_hits:
             meta = getattr(doc, "metadata", {}) or {}
             expires_ts = float(meta.get("expires_at_ts", 0) or 0)
             if expires_ts and expires_ts <= now.timestamp():
                 continue  # 已过期：不参与线上召回
+
+            check = self._check_staging_boundary(doc, meta, query_conditions)
+            mismatch_penalty = 1.0
+            if not check.compatible:
+                emit(KNOWLEDGE_CARD, status=STATUS_DEGRADED, metadata={
+                    "card_id": str(meta.get("card_id", "")),
+                    "result": "BOUNDARY_FILTERED",
+                    "mode": config.DUAL_KB_BOUNDARY_MISMATCH_MODE,
+                    "reason": check.reason[:200],
+                })
+                if config.DUAL_KB_BOUNDARY_MISMATCH_MODE != "downgrade":
+                    continue  # 默认 drop：硬剔除工况越界卡片
+                mismatch_penalty = config.DUAL_KB_BOUNDARY_MISMATCH_PENALTY
+
             created_ts = float(meta.get("created_at_ts", 0) or 0)
             age_days = max(0.0, (now.timestamp() - created_ts) / 86400.0) if created_ts else 0.0
             hit_count = int(meta.get("hit_count", 0) or 0)
@@ -170,7 +239,9 @@ class DualKnowledgeStore:
             candidates.append({
                 "doc": doc, "tier": TIER_STAGING, "alpha": config.DUAL_KB_ALPHA_STAGING,
                 "decay": decay, "raw_score": sim,
-                "final_score": sim * config.DUAL_KB_ALPHA_STAGING * decay,
+                "final_score": sim * config.DUAL_KB_ALPHA_STAGING * decay * mismatch_penalty,
+                "boundary_mismatch": not check.compatible,
+                "boundary_mismatch_reason": check.reason,
             })
 
         candidates.sort(key=lambda c: c["final_score"], reverse=True)
@@ -178,17 +249,23 @@ class DualKnowledgeStore:
 
     async def staging_candidates_for_search(self, query: str, top_k: int | None = None
                                             ) -> list[dict]:
-        """给研究链路 hybrid_search 用的 Staging 通道。
+        """给研究链路 hybrid_search 用的 Staging 通道（带工况硬过滤与衰减排序）。
 
-        返回dict 与 tavily/rag 结果同构，直接并入 merged 列表；
+        返回 dict 与 tavily/rag 结果同构，直接并入 merged 列表；
         kb_tier / card_id 供 researcher 打信任标签、compiler 回填命中。
         """
         top_k = top_k or config.DUAL_KB_RETRIEVE_TOP_K
         now = datetime.now(timezone.utc)
+        query_conditions = (
+            extract_query_conditions(query)
+            if config.DUAL_KB_BOUNDARY_FILTER_ENABLED
+            else []
+        )
+        fetch_k = max(top_k * 3, 6) if query_conditions else top_k * 2
         try:
             hits = await asyncio.to_thread(
                 self.staging.similarity_search_with_score,
-                query, top_k * 2, {"status": STATUS_STAGING})
+                query, fetch_k, {"status": STATUS_STAGING})
         except Exception as e:
             print(f"[DualKB] Staging 召回失败: {e}")
             return []
@@ -199,13 +276,27 @@ class DualKnowledgeStore:
             expires_ts = float(meta.get("expires_at_ts", 0) or 0)
             if expires_ts and expires_ts <= now.timestamp():
                 continue
+
+            check = self._check_staging_boundary(doc, meta, query_conditions)
+            mismatch_penalty = 1.0
+            if not check.compatible:
+                emit(KNOWLEDGE_CARD, status=STATUS_DEGRADED, metadata={
+                    "card_id": str(meta.get("card_id", "")),
+                    "result": "BOUNDARY_FILTERED",
+                    "mode": config.DUAL_KB_BOUNDARY_MISMATCH_MODE,
+                    "reason": check.reason[:200],
+                })
+                if config.DUAL_KB_BOUNDARY_MISMATCH_MODE != "downgrade":
+                    continue
+                mismatch_penalty = config.DUAL_KB_BOUNDARY_MISMATCH_PENALTY
+
             created_ts = float(meta.get("created_at_ts", 0) or 0)
             age_days = max(0.0, (now.timestamp() - created_ts) / 86400.0) if created_ts else 0.0
             hit_count = int(meta.get("hit_count", 0) or 0)
             sim = _to_similarity(score)
-            final = sim * config.DUAL_KB_ALPHA_STAGING * decay_factor(age_days, hit_count)
+            final = sim * config.DUAL_KB_ALPHA_STAGING * decay_factor(age_days, hit_count) * mismatch_penalty
             card_id = str(meta.get("card_id", ""))
-            out.append({
+            entry = {
                 "url": f"local://card:{card_id}",
                 "title": f"知识卡片 {card_id}（历史调研沉淀）",
                 "snippet": getattr(doc, "page_content", "") or "",
@@ -214,8 +305,14 @@ class DualKnowledgeStore:
                 "kb_tier": TIER_STAGING,
                 "card_id": card_id,
                 "score": final,
-            })
-        return out
+            }
+            if not check.compatible:
+                entry["boundary_mismatch"] = True
+                entry["boundary_mismatch_reason"] = check.reason
+            out.append(entry)
+
+        out.sort(key=lambda item: item["score"], reverse=True)
+        return out[:top_k]
 
     @staticmethod
     def format_tiered_context(ranked_items: list[dict]) -> str:
@@ -232,7 +329,14 @@ class DualKnowledgeStore:
                 tag = "[Tier-1: 核心权威标准库]"
             else:
                 card_id = (getattr(doc, "metadata", {}) or {}).get("card_id", "")
-                tag = f"[Tier-2: 历史调研沉淀-待人工复核 | 卡片ID: {card_id}]"
+                if item.get("boundary_mismatch"):
+                    reason = item.get("boundary_mismatch_reason", "工况不匹配")
+                    tag = (
+                        f"[Tier-2-工况越界警告: {reason} | 仅供参考 | "
+                        f"卡片ID: {card_id}]"
+                    )
+                else:
+                    tag = f"[Tier-2: 历史调研沉淀-待人工复核 | 卡片ID: {card_id}]"
             blocks.append(
                 f"--- 证据 #{idx} {tag} (综合得分: {item.get('final_score', 0.0):.3f}) ---\n{content}")
         return "\n\n".join(blocks)
@@ -257,11 +361,30 @@ class DualKnowledgeStore:
             citations = [CitationSource(**c) for c in raw_citations if isinstance(c, dict)]
 
             # ---- Stage 1：硬规则准入（零 LLM 开销）----
-            domains = {c.domain.strip().lower() for c in citations if c.domain.strip()}
-            if len(domains) < config.DUAL_KB_MIN_INDEPENDENT_SOURCES:
-                return self._reject(run_id, claim_id, sub_query,
-                                    f"独立信源不足（{len(domains)} < "
-                                    f"{config.DUAL_KB_MIN_INDEPENDENT_SOURCES}）")
+            # 根域名去重 + 内容指纹聚类 + 信源权威加权（防多站转载同源错文穿透）
+            source_eval = evaluate_independent_sources(citations)
+            if source_eval.cluster_count < config.DUAL_KB_MIN_INDEPENDENT_SOURCES:
+                if source_eval.duplicate_clusters:
+                    merged_desc = "; ".join(
+                        "+".join(grp) for grp in source_eval.duplicate_clusters
+                    )
+                    return self._reject(
+                        run_id, claim_id, sub_query,
+                        f"独立信源不足（疑似同源多站转载归并: {merged_desc}，"
+                        f"内容指纹聚类后 {source_eval.cluster_count} < "
+                        f"{config.DUAL_KB_MIN_INDEPENDENT_SOURCES}）",
+                    )
+                return self._reject(
+                    run_id, claim_id, sub_query,
+                    f"独立信源不足（{source_eval.cluster_count} < "
+                    f"{config.DUAL_KB_MIN_INDEPENDENT_SOURCES}）",
+                )
+            if source_eval.weighted_score < config.DUAL_KB_MIN_WEIGHTED_SOURCES:
+                return self._reject(
+                    run_id, claim_id, sub_query,
+                    f"信源权威加权分不足（{source_eval.weighted_score:.2f} < "
+                    f"{config.DUAL_KB_MIN_WEIGHTED_SOURCES:.2f}，低质/转载站点占比过高）",
+                )
             confidence = float(judge_meta.get("confidence_score", 0.0) or 0.0)
             if confidence < config.DUAL_KB_MIN_CONFIDENCE:
                 return self._reject(run_id, claim_id, sub_query,
@@ -280,7 +403,7 @@ class DualKnowledgeStore:
             except CardExtractionError as e:
                 return self._reject(run_id, claim_id, sub_query, f"卡片提炼失败: {e}")
             card.citations = citations
-            card.independent_source_count = len(domains)
+            card.independent_source_count = source_eval.cluster_count
             card.confidence_score = confidence
             card.origin_run_id = run_id
             card.origin_claim_id = claim_id
@@ -551,9 +674,9 @@ _EXTRACT_PROMPT = """你是工程知识结构化提炼器。把一次经过多�
 1. standardized_query: 把子问题消岐、标准化成一句可独立检索的工程问题
 2. atomic_conclusion: 无歧义的结论陈述，数值结论必须带单位；引文里没有的内容不许写
 3. domain_tags: 2-4 个领域标签，如 ['化工管道', '316L不锈钢', '腐蚀速率']
-4. boundary_conditions: 该结论成立的工况前提（温度/压力/介质/标准号/适用材料）。
+4. boundary_conditions: 该结论成立的工况前提（温度/压力/介质/pH/浓度/标准号/适用材料）。
    工科结论没有边界条件就是危险知识，确实没有可标注的边界时返回空数组
-5. 每条 boundary_condition 给出 parameter（参数名）与 value_range（适用范围）
+5. 每条 boundary_condition 给出 parameter（参数名）与 value_range（优先给出带单位的明确数值区间或标准号，如 '20°C ~ 80°C'、'<= 2.5 MPa'、'GB/T 150.3-2024'）
 
 严格只输出如下 JSON:
 {{"standardized_query": "...", "atomic_conclusion": "...",

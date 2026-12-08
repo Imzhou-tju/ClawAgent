@@ -590,6 +590,12 @@ async def researcher_node(state: ResearchStateDict) -> ResearchStateDict:
     def _tier_tag(r: dict) -> str:
         """Tier-2 卡片显式信任标签：不让动态池内容和权威来源混在一起喂模型。"""
         if r.get("kb_tier") == TIER_STAGING:
+            if r.get("boundary_mismatch"):
+                reason = r.get("boundary_mismatch_reason", "工况不匹配")
+                return (
+                    f" [Tier-2-工况越界警告: {reason} | 仅供参考 | "
+                    f"卡片ID: {r.get('card_id','')}]"
+                )
             return f" [Tier-2: 历史调研沉淀-待人工复核 | 卡片ID: {r.get('card_id','')}]"
         return ""
 

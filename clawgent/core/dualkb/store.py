@@ -27,6 +27,7 @@ from .cards import (
     CitationSource,
     KnowledgeCard,
 )
+from .source_dedup import evaluate_independent_sources
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS knowledge_cards (
@@ -55,6 +56,7 @@ CREATE TABLE IF NOT EXISTS card_citations (
     domain         TEXT,
     snippet        TEXT,
     published_date TEXT,
+    source_type    TEXT DEFAULT 'web',
     PRIMARY KEY (card_id, source_id)
 );
 
@@ -138,6 +140,14 @@ class KnowledgeCardStore:
             conn.execute("PRAGMA synchronous=NORMAL")
             conn.execute("PRAGMA busy_timeout=15000")
             conn.executescript(SCHEMA)
+            # 兼容历史 SQLite 库：补齐 card_citations.source_type 列
+            cols = {
+                r[1] for r in conn.execute("PRAGMA table_info(card_citations)").fetchall()
+            }
+            if "source_type" not in cols:
+                conn.execute(
+                    "ALTER TABLE card_citations ADD COLUMN source_type TEXT DEFAULT 'web'"
+                )
             conn.commit()
             self._conn = conn
             return conn
@@ -221,7 +231,7 @@ class KnowledgeCardStore:
     def replace_citations(self, card_id: str, citations: Iterable[CitationSource]) -> None:
         rows = [
             (card_id, c.source_id or "", c.domain or "", c.snippet or "",
-             c.published_date or "")
+             c.published_date or "", c.source_type or "web")
             for c in citations
         ]
         conn = self._connect()
@@ -232,7 +242,7 @@ class KnowledgeCardStore:
                 conn.execute("DELETE FROM card_citations WHERE card_id=?", (card_id,))
                 conn.executemany(
                     "INSERT OR REPLACE INTO card_citations (card_id, source_id, domain,"
-                    " snippet, published_date) VALUES (?,?,?,?,?)", rows)
+                    " snippet, published_date, source_type) VALUES (?,?,?,?,?,?)", rows)
                 conn.commit()
             except Exception as e:
                 print(f"[KnowledgeCardStore] 写 citations 失败: {e}")
@@ -240,15 +250,15 @@ class KnowledgeCardStore:
     def merge_citations_and_extend_ttl(self, card_id: str,
                                        citations: Iterable[CitationSource],
                                        extra_days: int) -> bool:
-        """分支 B：结论一致的存量卡片 —— 合并信源 + TTL 续期。
+        """分支 B：结论一致的存量卡片 —— 合并信源 + 重算独立信源数 + TTL 续期。
 
         续期基准取 max(现在, 当前 expires_at)，避免给已过期的卡片续出一段
-        过去的有效期；信源按 (card_id, source_id) 幂等合并，不重复计数。
-        日期计算放在 Python 侧，不依赖 SQLite 日期函数的版本差异。
+        过去的有效期；信源按 (card_id, source_id) 幂等合并，再按内容指纹归并
+        刷新 independent_source_count。
         """
         rows = [
             (card_id, c.source_id or "", c.domain or "", c.snippet or "",
-             c.published_date or "")
+             c.published_date or "", c.source_type or "web")
             for c in citations if (c.source_id or "").strip()
         ]
         conn = self._connect()
@@ -259,10 +269,18 @@ class KnowledgeCardStore:
                 if rows:
                     conn.executemany(
                         "INSERT OR IGNORE INTO card_citations (card_id, source_id, domain,"
-                        " snippet, published_date) VALUES (?,?,?,?,?)", rows)
+                        " snippet, published_date, source_type) VALUES (?,?,?,?,?,?)", rows)
                 current = conn.execute(
                     "SELECT expires_at FROM knowledge_cards WHERE card_id=?",
                     (card_id,)).fetchone()
+                all_cits = conn.execute(
+                    "SELECT domain, snippet, source_type FROM card_citations WHERE card_id=?",
+                    (card_id,)).fetchall()
+                cit_dicts = [
+                    {"domain": r[0] or "", "snippet": r[1] or "", "source_type": r[2] or "web"}
+                    for r in all_cits
+                ]
+                merged_count = evaluate_independent_sources(cit_dicts).cluster_count
                 now = datetime.now(timezone.utc)
                 base = now
                 if current and current[0]:
@@ -275,8 +293,9 @@ class KnowledgeCardStore:
                         base = now
                 new_expiry = base + timedelta(days=extra_days)
                 conn.execute(
-                    "UPDATE knowledge_cards SET expires_at=?, updated_at=? WHERE card_id=?",
-                    (_iso(new_expiry), _now_iso(), card_id))
+                    "UPDATE knowledge_cards SET expires_at=?, independent_source_count=?,"
+                    " updated_at=? WHERE card_id=?",
+                    (_iso(new_expiry), merged_count, _now_iso(), card_id))
                 conn.commit()
                 return True
             except Exception as e:

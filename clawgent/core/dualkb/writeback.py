@@ -100,6 +100,7 @@ def build_candidate_cards(state: dict) -> list[dict]:
                 domain=domain,
                 snippet=(ev.get("quote", "") or "")[:600],
                 published_date=src.get("publication_year", "") or None,
+                source_type=str(src.get("source_type", "web") or "web"),
             ))
         if not citations:
             continue  # 纯本地证据：Golden KB 的职责，不进动态池

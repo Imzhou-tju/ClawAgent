@@ -16,12 +16,15 @@
 from __future__ import annotations
 
 import hashlib
+import json
 from datetime import datetime, timedelta, timezone
 from typing import List, Optional
 
 from pydantic import BaseModel, Field
 
 from .. import config
+from .boundary import parse_boundary_condition
+from .source_dedup import evaluate_independent_sources
 
 # 卡片状态机：STAGING（动态池可召回）→ PROMOTED（已进 Golden KB）；
 # CONFLICT_PENDING（冲突熔断，暂停召回，等人工裁决）；EXPIRED（归档淘汰）。
@@ -44,19 +47,42 @@ class CardExtractionError(Exception):
 
 
 class CitationSource(BaseModel):
-    """一条独立信源。domain 用于独立信源去重（同一文章的转载只算 1 个）。"""
+    """一条独立信源。domain 与内容指纹共同用于独立信源去重与权威加权。"""
 
     source_id: str = Field(default="", description="来源ID或规范化URL")
     domain: str = Field(default="", description="独立信源根域名或数据源名称")
     snippet: str = Field(default="", description="支撑结论的原文逐字摘录")
     published_date: Optional[str] = Field(default=None, description="文献或标准发布日期")
+    source_type: str = Field(
+        default="web",
+        description="信源类型: official_standard / academic / vendor_datasheet / web / low_trust",
+    )
 
 
 class BoundaryCondition(BaseModel):
-    """结论成立的工程前提。工科场景必填，缺失即拒绝入库。"""
+    """结论成立的工程前提。工科场景必填，缺失即拒绝入库。
+
+    初始化时若未显式传入结构化物理量字段，会自动调用确定性解析器将
+    (parameter, value_range) 归一化为标准单位区间，支撑读路径硬过滤。
+    """
 
     parameter: str = Field(description="工况参数名，如'工作温度'、'遵循标准'")
     value_range: str = Field(description="适用范围，如'150°C ~ 300°C'、'GB/T 150.3-2024'")
+    metric_key: Optional[str] = Field(default=None, description="归一化物理量标识，如 temperature_c / pressure_mpa / standard_code")
+    min_val: Optional[float] = Field(default=None, description="归一化标准单位下的区间下界")
+    max_val: Optional[float] = Field(default=None, description="归一化标准单位下的区间上界")
+    unit: Optional[str] = Field(default=None, description="归一化后的标准单位，如 °C / MPa / ppm")
+    standard_code: Optional[str] = Field(default=None, description="规范化标准号，如 GB/T 150.3-2024")
+
+    def model_post_init(self, __ctx: object) -> None:
+        if self.metric_key is None and self.value_range:
+            parsed = parse_boundary_condition(self.parameter, self.value_range)
+            if parsed is not None:
+                self.metric_key = parsed.metric_key
+                self.min_val = parsed.min_val
+                self.max_val = parsed.max_val
+                self.unit = parsed.unit or None
+                self.standard_code = parsed.standard_code or None
 
 
 class KnowledgeCard(BaseModel):
@@ -87,8 +113,10 @@ class KnowledgeCard(BaseModel):
     def model_post_init(self, __ctx: object) -> None:
         if not self.expires_at:
             self.expires_at = self.created_at + timedelta(days=config.DUAL_KB_TTL_DAYS)
-        if not self.independent_source_count:
-            self.independent_source_count = len(independent_domains(self.citations))
+        if not self.independent_source_count and self.citations:
+            self.independent_source_count = evaluate_independent_sources(
+                self.citations
+            ).cluster_count
 
 
 def independent_domains(citations: List[CitationSource]) -> set:
@@ -115,7 +143,7 @@ def render_card_text(card: KnowledgeCard) -> str:
 
 
 def card_metadata(card: KnowledgeCard) -> dict:
-    """Staging 集合的 metadata。数值字段用时间戳存，便于向量库侧按值过滤。"""
+    """Staging 集合的 metadata。数值字段用时间戳存，结构化边界存紧凑 JSON 供读路径硬过滤。"""
     return {
         "card_id": card.card_id,
         "status": card.status,
@@ -126,4 +154,8 @@ def card_metadata(card: KnowledgeCard) -> dict:
         "independent_source_count": card.independent_source_count,
         "confidence_score": card.confidence_score,
         "origin_run_id": card.origin_run_id,
+        "boundary_conditions_json": json.dumps(
+            [b.model_dump(exclude_none=True) for b in card.boundary_conditions],
+            ensure_ascii=False,
+        ),
     }

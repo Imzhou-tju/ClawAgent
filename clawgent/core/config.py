@@ -91,6 +91,11 @@ DUAL_KB_REVIEW_DIR = os.getenv("DUAL_KB_REVIEW_DIR", os.path.join(WORKSPACE_DIR,
 
 # 三级准入漏斗（写路径）
 DUAL_KB_MIN_INDEPENDENT_SOURCES = int(os.getenv("DUAL_KB_MIN_INDEPENDENT_SOURCES", "2"))
+# 内容指纹聚类（防多站转载同源错文伪造多域名穿透 Stage 1）
+DUAL_KB_SOURCE_SIM_THRESHOLD = float(os.getenv("DUAL_KB_SOURCE_SIM_THRESHOLD", "0.75"))
+DUAL_KB_FINGERPRINT_MIN_CHARS = int(os.getenv("DUAL_KB_FINGERPRINT_MIN_CHARS", "15"))
+# 信源权威加权最低分（权威/学术 1.5、厂商手册 1.2、常规网页 1.0、转载自媒体/文库 0.5）
+DUAL_KB_MIN_WEIGHTED_SOURCES = float(os.getenv("DUAL_KB_MIN_WEIGHTED_SOURCES", "2.0"))
 DUAL_KB_MIN_CONFIDENCE = float(os.getenv("DUAL_KB_MIN_CONFIDENCE", "0.85"))
 # 工科场景强制要求工况边界条件；关掉后非工科领域也可入库
 DUAL_KB_REQUIRE_BOUNDARY = os.getenv("DUAL_KB_REQUIRE_BOUNDARY", "true").lower() == "true"
@@ -99,10 +104,14 @@ DUAL_KB_STAGING_DEDUP_THRESHOLD = float(os.getenv("DUAL_KB_STAGING_DEDUP_THRESHO
 DUAL_KB_TTL_DAYS = int(os.getenv("DUAL_KB_TTL_DAYS", "60"))
 DUAL_KB_TTL_EXTEND_DAYS = int(os.getenv("DUAL_KB_TTL_EXTEND_DAYS", "30"))
 
-# 读路径：权威度与时间衰减
+# 读路径：权威度、时间衰减与工况硬过滤
 DUAL_KB_ALPHA_STAGING = float(os.getenv("DUAL_KB_ALPHA_STAGING", "0.85"))
 DUAL_KB_DECAY_LAMBDA = float(os.getenv("DUAL_KB_DECAY_LAMBDA", "0.01"))
 DUAL_KB_RETRIEVE_TOP_K = int(os.getenv("DUAL_KB_RETRIEVE_TOP_K", "3"))
+# 工况边界读前硬过滤：drop（直接剔除越界卡片）| downgrade（大幅降权并显式标越界警告）
+DUAL_KB_BOUNDARY_FILTER_ENABLED = os.getenv("DUAL_KB_BOUNDARY_FILTER_ENABLED", "true").lower() == "true"
+DUAL_KB_BOUNDARY_MISMATCH_MODE = os.getenv("DUAL_KB_BOUNDARY_MISMATCH_MODE", "drop").lower()
+DUAL_KB_BOUNDARY_MISMATCH_PENALTY = float(os.getenv("DUAL_KB_BOUNDARY_MISMATCH_PENALTY", "0.3"))
 
 # 生命周期治理
 DUAL_KB_PROMOTE_MIN_HITS = int(os.getenv("DUAL_KB_PROMOTE_MIN_HITS", "5"))

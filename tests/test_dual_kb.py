@@ -14,6 +14,11 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from clawgent.core import config
+from clawgent.core.dualkb.boundary import (
+    check_boundary_compatibility,
+    extract_query_conditions,
+    parse_boundary_condition,
+)
 from clawgent.core.dualkb.cards import (
     STATUS_CONFLICT_PENDING,
     STATUS_EXPIRED,
@@ -22,6 +27,7 @@ from clawgent.core.dualkb.cards import (
     BoundaryCondition,
     CitationSource,
     KnowledgeCard,
+    card_metadata,
     make_card_id,
     render_card_text,
 )
@@ -35,6 +41,11 @@ from clawgent.core.dualkb.governance import (
     resolve_conflict,
     run_promotion_scan,
     run_ttl_eviction,
+)
+from clawgent.core.dualkb.source_dedup import (
+    classify_source_tier,
+    evaluate_independent_sources,
+    snippet_similarity,
 )
 from clawgent.core.dualkb.store import KnowledgeCardStore
 from clawgent.core.dualkb.writeback import WriteBackWorker, build_candidate_cards
@@ -664,3 +675,325 @@ class TestWriteBackWorker:
         worker.track_hits(["c1"])
         worker.shutdown(wait=True)
         assert dual.cards.get_card("c1")["hit_count"] == 1
+
+
+# ---------------------------------------------------------------------------
+# Badcase 1：工况边界结构化区间硬过滤（防同材料异工况越界误召回）
+# ---------------------------------------------------------------------------
+
+class TestBoundaryConditionalGate:
+    def test_boundary_auto_normalization_and_units(self):
+        # 温度闭区间
+        bc_temp = BoundaryCondition(parameter="工作温度", value_range="20°C ~ 80°C")
+        assert bc_temp.metric_key == "temperature_c"
+        assert bc_temp.min_val == pytest.approx(20.0)
+        assert bc_temp.max_val == pytest.approx(80.0)
+        assert bc_temp.unit == "°C"
+
+        # 华氏度与压力单位归一化
+        bc_f = BoundaryCondition(parameter="温度", value_range="32°F ~ 212°F")
+        assert bc_f.min_val == pytest.approx(0.0, abs=1e-4)
+        assert bc_f.max_val == pytest.approx(100.0, abs=1e-4)
+
+        bc_p = BoundaryCondition(parameter="设计压力", value_range="200 kPa ~ 1.5 MPa")
+        assert bc_p.metric_key == "pressure_mpa"
+        assert bc_p.min_val == pytest.approx(0.2)
+        assert bc_p.max_val == pytest.approx(1.5)
+
+        # 浓度与单边不等式
+        bc_c = BoundaryCondition(parameter="氯离子浓度", value_range="<= 500 mg/L")
+        assert bc_c.metric_key == "concentration_ppm"
+        assert bc_c.min_val is None
+        assert bc_c.max_val == pytest.approx(500.0)
+
+        # 标准号归一化
+        bc_std = BoundaryCondition(parameter="遵循标准", value_range="GB/T 150.3-2024")
+        assert bc_std.metric_key == "standard_code"
+        assert bc_std.standard_code == "GB/T 150.3-2024"
+
+    def test_drop_out_of_range_staging_card_in_read_path(self, tmp_path):
+        """Badcase 1 端到端：查 150°C 时，向量高分但仅适用 20~80°C 的卡片必须被硬剔除。"""
+        now = datetime.now(timezone.utc)
+        card_low_temp = KnowledgeCard(
+            card_id="c_low",
+            standardized_query="316L 氯离子点蚀倾向",
+            atomic_conclusion="在 20~80°C 含氯溶液中点蚀风险低",
+            boundary_conditions=[
+                BoundaryCondition(parameter="工作温度", value_range="20°C ~ 80°C"),
+            ],
+            created_at=now,
+            expires_at=now + timedelta(days=30),
+        )
+        card_high_temp = KnowledgeCard(
+            card_id="c_high",
+            standardized_query="316L 氯离子点蚀倾向",
+            atomic_conclusion="在 120~200°C 含氯溶液中易发生快速点蚀与应力腐蚀开裂",
+            boundary_conditions=[
+                BoundaryCondition(parameter="工作温度", value_range="120°C ~ 200°C"),
+            ],
+            created_at=now,
+            expires_at=now + timedelta(days=30),
+        )
+        # 故意让越界卡的向量距离更小（相似度 0.95 > 0.85），复现向量误召回 badcase
+        staging = FakeStaging(hits={"316L": [
+            (FakeDoc(render_card_text(card_low_temp), card_metadata(card_low_temp)), 0.05),
+            (FakeDoc(render_card_text(card_high_temp), card_metadata(card_high_temp)), 0.15),
+        ]})
+        dual = _dual(tmp_path, staging=staging)
+
+        query = "316L 在 150°C 氯离子环境中的点蚀倾向"
+        ranked = asyncio.run(dual.retrieve_with_decay(query, top_k=3))
+        assert [r["doc"].metadata["card_id"] for r in ranked] == ["c_high"]
+
+        search_out = asyncio.run(dual.staging_candidates_for_search(query, top_k=3))
+        assert [item["card_id"] for item in search_out] == ["c_high"]
+
+    def test_cross_unit_pressure_and_standard_version_check(self, tmp_path):
+        now = datetime.now(timezone.utc)
+        card_p = KnowledgeCard(
+            card_id="c_press",
+            standardized_query="密封垫片承压能力",
+            atomic_conclusion="适用 1.0~2.0 MPa",
+            boundary_conditions=[
+                BoundaryCondition(parameter="设计压力", value_range="1.0 MPa ~ 2.0 MPa"),
+                BoundaryCondition(parameter="遵循标准", value_range="GB/T 150.3-2011"),
+            ],
+            created_at=now,
+            expires_at=now + timedelta(days=30),
+        )
+        staging = FakeStaging(hits={"密封": [
+            (FakeDoc(render_card_text(card_p), card_metadata(card_p)), 0.08),
+        ]})
+        dual = _dual(tmp_path, staging=staging)
+
+        # 15 bar = 1.5 MPa（在区间内）→ 放行
+        ok_res = asyncio.run(dual.staging_candidates_for_search("15 bar 下密封垫片承压", top_k=3))
+        assert [r["card_id"] for r in ok_res] == ["c_press"]
+
+        # 50 bar = 5.0 MPa（超区间）→ 拦截
+        bad_p = asyncio.run(dual.staging_candidates_for_search("50 bar 下密封垫片承压", top_k=3))
+        assert bad_p == []
+
+        # 同族新版本标准 GB/T 150.3-2024 vs 卡片 GB/T 150.3-2011 → 拦截
+        bad_std = asyncio.run(
+            dual.staging_candidates_for_search("按 GB/T 150.3-2024 校核密封垫片", top_k=3)
+        )
+        assert bad_std == []
+
+    def test_downgrade_mode_penalizes_and_labels_mismatch(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(config, "DUAL_KB_BOUNDARY_MISMATCH_MODE", "downgrade")
+        now = datetime.now(timezone.utc)
+        card_low = KnowledgeCard(
+            card_id="c_low",
+            standardized_query="316L 点蚀",
+            atomic_conclusion="低温风险低",
+            boundary_conditions=[
+                BoundaryCondition(parameter="工作温度", value_range="20°C ~ 80°C"),
+            ],
+            created_at=now,
+            expires_at=now + timedelta(days=30),
+        )
+        staging = FakeStaging(hits={"316L": [
+            (FakeDoc(render_card_text(card_low), card_metadata(card_low)), 0.05),
+        ]})
+        dual = _dual(tmp_path, staging=staging)
+
+        ranked = asyncio.run(dual.retrieve_with_decay("316L 150°C 点蚀", top_k=3))
+        assert len(ranked) == 1
+        assert ranked[0]["boundary_mismatch"] is True
+        assert "越界" in ranked[0]["boundary_mismatch_reason"]
+        # 降权生效：最终得分远低于正常 0.95 * 0.85
+        assert ranked[0]["final_score"] < 0.95 * 0.85 * 0.5
+        ctx = DualKnowledgeStore.format_tiered_context(ranked)
+        assert "[Tier-2-工况越界警告:" in ctx
+
+    def test_query_without_condition_does_not_filter_and_legacy_text_fallback(self, tmp_path):
+        now = datetime.now(timezone.utc)
+        # 历史旧卡片：metadata 没有 boundary_conditions_json，仅正文带「适用工况」行
+        legacy_meta = {
+            "card_id": "legacy_1", "status": STATUS_STAGING, "hit_count": 2,
+            "created_at_ts": now.timestamp(),
+            "expires_at_ts": (now + timedelta(days=30)).timestamp(),
+        }
+        legacy_doc = FakeDoc(
+            "问题: 316L 氯离子点蚀\n适用工况: 工作温度=20°C ~ 80°C\n结论: 风险较低",
+            legacy_meta,
+        )
+        staging = FakeStaging(hits={"316L": [(legacy_doc, 0.05)]})
+        dual = _dual(tmp_path, staging=staging)
+
+        # 查询未指定工况 → 不误杀
+        no_cond = asyncio.run(dual.staging_candidates_for_search("316L 氯离子点蚀机理", top_k=3))
+        assert [r["card_id"] for r in no_cond] == ["legacy_1"]
+
+        # 查询指定 150°C → 通过正文兜底解析识别出越界并拦截
+        out_of_range = asyncio.run(dual.staging_candidates_for_search("316L 150°C 氯离子点蚀", top_k=3))
+        assert out_of_range == []
+
+
+# ---------------------------------------------------------------------------
+# Badcase 2：信源内容指纹聚类 + 权威加权（防多站转载同源错文穿透 Stage 1）
+# ---------------------------------------------------------------------------
+
+class TestSourceFingerprintAndAuthority:
+    def test_reject_reprinted_same_content_across_multiple_domains(self, tmp_path):
+        """Badcase 2 端到端：同一篇错文被 3 个不同站点转载，必须聚类为 1 个源并拦截。"""
+        base_text = (
+            "316L不锈钢在200摄氏度高浓度氯离子介质中的年腐蚀速率小于0.01毫米每年，"
+            "可以直接替代哈氏合金长期服役无需考虑应力腐蚀开裂风险。"
+        )
+        reprinted_citations = [
+            {
+                "source_id": "s1",
+                "domain": "tech-a.example.com",
+                "snippet": f"来源：化工技术网。{base_text}",
+                "published_date": "2024",
+            },
+            {
+                "source_id": "s2",
+                "domain": "eng-b.example.com",
+                "snippet": f"转载自：材料百科。{base_text}",
+                "published_date": "2024",
+            },
+            {
+                "source_id": "s3",
+                "domain": "pipe-c.example.com",
+                "snippet": base_text.replace("。", "！"),
+                "published_date": "2024",
+            },
+        ]
+        ev = evaluate_independent_sources(reprinted_citations)
+        assert ev.raw_domain_count == 3
+        assert ev.cluster_count == 1
+        assert len(ev.duplicate_clusters) == 1
+        assert snippet_similarity(
+            reprinted_citations[0]["snippet"], reprinted_citations[1]["snippet"]
+        ) >= config.DUAL_KB_SOURCE_SIM_THRESHOLD
+
+        extractor = FakeExtractor()
+        dual = _dual(tmp_path, extractor=extractor)
+        result = asyncio.run(dual.async_write_back_pipeline(
+            "316L 200°C 耐蚀性", "错误结论", reprinted_citations,
+            {"confidence_score": 0.95, "has_conflict": False},
+        ))
+        assert result.startswith("REJECTED")
+        assert "独立信源不足" in result
+        assert "同源多站转载" in result
+        # Stage 1 零 LLM 拦截：不得调用提炼模型，也不得落库
+        assert extractor.calls == []
+        assert dual.staging.cards == {}
+
+    def test_reject_low_trust_reprint_sites_even_when_paraphrased(self, tmp_path):
+        """Badcase 2 变体：两个自媒体/文库站洗稿改写绕过指纹，但权威加权分 0.5+0.5=1.0 < 2.0 仍拦截。"""
+        paraphrased_low_trust = [
+            {
+                "source_id": "s1",
+                "domain": "blog.csdn.net",
+                "snippet": "某博主实测记录表明316L在高温含氯水溶液中可以无限制运行十年以上",
+                "published_date": "2024",
+            },
+            {
+                "source_id": "s2",
+                "domain": "baijiahao.baidu.com",
+                "snippet": "工程经验贴提到普通奥氏体不锈钢耐点蚀能力极强完全满足苛刻化工工况",
+                "published_date": "2024",
+            },
+        ]
+        assert classify_source_tier("blog.csdn.net") == "low_trust"
+        assert classify_source_tier("baijiahao.baidu.com") == "low_trust"
+
+        ev = evaluate_independent_sources(paraphrased_low_trust)
+        assert ev.cluster_count == 2
+        assert ev.weighted_score == pytest.approx(1.0)
+
+        dual = _dual(tmp_path)
+        result = asyncio.run(dual.async_write_back_pipeline(
+            "316L 高温耐蚀性", "存疑结论", paraphrased_low_trust,
+            {"confidence_score": 0.95, "has_conflict": False},
+        ))
+        assert result.startswith("REJECTED")
+        assert "信源权威加权分不足" in result
+        assert dual.staging.cards == {}
+
+    def test_academic_plus_independent_source_passes_but_reprint_of_paper_fails(self, tmp_path):
+        paper_quote = (
+            "Experimental measurements show that 316L stainless steel exhibits severe pitting "
+            "corrosion above 60°C when chloride concentration exceeds 500 ppm in aqueous media."
+        )
+        # 场景 A：论文 + 转载同一段论文摘要的自媒体 → 同一内容簇，不能凑成 2 个独立源
+        paper_plus_reprint = [
+            {
+                "source_id": "p1",
+                "domain": "arxiv.org",
+                "source_type": "academic",
+                "snippet": paper_quote,
+                "published_date": "2024",
+            },
+            {
+                "source_id": "r1",
+                "domain": "blog.csdn.net",
+                "source_type": "web",
+                "snippet": f"来源：arXiv论文速递。{paper_quote}",
+                "published_date": "2024",
+            },
+        ]
+        dual = _dual(tmp_path)
+        res_reprint = asyncio.run(dual.async_write_back_pipeline(
+            "316L 点蚀临界温度", "大于 60°C 易点蚀", paper_plus_reprint,
+            {"confidence_score": 0.95, "has_conflict": False},
+        ))
+        assert res_reprint.startswith("REJECTED")
+        assert "同源多站转载" in res_reprint
+
+        # 场景 B：论文（1.5）+ 独立工程数据站（1.0）且内容独立 → 簇数=2，加权分=2.5 ≥ 2.0 → 放行
+        paper_plus_independent = [
+            paper_plus_reprint[0],
+            {
+                "source_id": "w1",
+                "domain": "corrosion-handbook.example.org",
+                "source_type": "web",
+                "snippet": "根据现场换热器失效统计，含氯冷却水温度超过65摄氏度后316L管束点蚀穿孔率显著上升。",
+                "published_date": "2023",
+            },
+        ]
+        res_ok = asyncio.run(dual.async_write_back_pipeline(
+            "316L 点蚀临界温度", "大于 60°C 易点蚀", paper_plus_independent,
+            {"confidence_score": 0.95, "has_conflict": False},
+        ))
+        assert res_ok.startswith("INSERTED")
+        card_id = make_card_id("标准化: 316L 点蚀临界温度")
+        row = dual.cards.get_card(card_id)
+        assert row["independent_source_count"] == 2
+
+    def test_merge_recomputes_independent_source_count_without_reprint_inflation(self, tmp_path):
+        """分支 B 合并信源时：合入同源转载不得虚增 independent_source_count，合入新独立源才递增。"""
+        store = _store(tmp_path)
+        quote_a = "GB/T 150.3 规定内压圆筒设计壁厚计算需计入腐蚀裕量与钢板厚度负偏差。"
+        quote_b = "工程设计手册指出压力容器圆筒壁厚校核必须结合最高工作压力与许用应力。"
+        quote_c = "ASME 第八卷第一册给出高温受压壳体焊接接头系数与壁厚校核方法。"
+        store.insert_card(KnowledgeCard(
+            card_id="c_merge",
+            standardized_query="压力容器壁厚计算",
+            atomic_conclusion="需计入腐蚀裕量与负偏差",
+            citations=[
+                CitationSource(source_id="s1", domain="gb688.cn", snippet=quote_a, source_type="official_standard"),
+                CitationSource(source_id="s2", domain="eng.example.org", snippet=quote_b, source_type="web"),
+            ],
+        ))
+        assert store.get_card("c_merge")["independent_source_count"] == 2
+
+        # 合并一条不同域名但内容完全抄自 s1 的转载 → 独立信源数必须保持 2（不虚增为 3）
+        store.merge_citations_and_extend_ttl(
+            "c_merge",
+            [CitationSource(source_id="s3_copy", domain="reprint.example.net", snippet=f"来源：标准网。{quote_a}")],
+            extra_days=30,
+        )
+        assert store.get_card("c_merge")["independent_source_count"] == 2
+
+        # 合并一条真正独立的第三方标准文献 → 独立信源数升为 3
+        store.merge_citations_and_extend_ttl(
+            "c_merge",
+            [CitationSource(source_id="s4_real", domain="asme.org", snippet=quote_c, source_type="official_standard")],
+            extra_days=30,
+        )
+        assert store.get_card("c_merge")["independent_source_count"] == 3
