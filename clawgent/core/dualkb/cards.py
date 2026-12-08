@@ -33,6 +33,7 @@ STATUS_PROMOTED = "PROMOTED"
 STATUS_CONFLICT_PENDING = "CONFLICT_PENDING"
 STATUS_EXPIRED = "EXPIRED"
 STATUS_DISCARDED = "DISCARDED"   # 人工裁决：丢弃
+STATUS_SUPERSEDED = "SUPERSEDED" # 双时态版本替代：已被新版标准/结论取代
 
 TIER_GOLDEN = "TIER_1_GOLDEN"
 TIER_STAGING = "TIER_2_STAGING"
@@ -106,6 +107,10 @@ class KnowledgeCard(BaseModel):
     expires_at: Optional[datetime] = None
     promoted_at: Optional[datetime] = None
     promoted_by: str = ""
+    # 双时态版本演化（借鉴 Zep）：生效时间区间与被替代旧卡 ID
+    valid_from: Optional[datetime] = None
+    valid_until: Optional[datetime] = None
+    supersedes_card_id: str = ""
     # 溯源：产出该卡片的调研 run 与 claim
     origin_run_id: str = ""
     origin_claim_id: str = ""
@@ -113,6 +118,8 @@ class KnowledgeCard(BaseModel):
     def model_post_init(self, __ctx: object) -> None:
         if not self.expires_at:
             self.expires_at = self.created_at + timedelta(days=config.DUAL_KB_TTL_DAYS)
+        if not self.valid_from:
+            self.valid_from = self.created_at
         if not self.independent_source_count and self.citations:
             self.independent_source_count = evaluate_independent_sources(
                 self.citations

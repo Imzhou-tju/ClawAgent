@@ -23,6 +23,7 @@ from .cards import (
     STATUS_EXPIRED,
     STATUS_PROMOTED,
     STATUS_STAGING,
+    STATUS_SUPERSEDED,
     TIER_GOLDEN,
     TIER_STAGING,
     BoundaryCondition,
@@ -43,7 +44,7 @@ from .store import KnowledgeCardStore, get_card_store
 
 __all__ = [
     "STATUS_STAGING", "STATUS_PROMOTED", "STATUS_CONFLICT_PENDING",
-    "STATUS_EXPIRED", "STATUS_DISCARDED",
+    "STATUS_EXPIRED", "STATUS_DISCARDED", "STATUS_SUPERSEDED",
     "TIER_GOLDEN", "TIER_STAGING",
     "BoundaryCondition", "CitationSource", "KnowledgeCard",
     "CardExtractionError", "make_card_id", "render_card_text",

@@ -111,6 +111,9 @@ DUAL_KB_TTL_EXTEND_DAYS = int(os.getenv("DUAL_KB_TTL_EXTEND_DAYS", "30"))
 DUAL_KB_ALPHA_STAGING = float(os.getenv("DUAL_KB_ALPHA_STAGING", "0.85"))
 DUAL_KB_DECAY_LAMBDA = float(os.getenv("DUAL_KB_DECAY_LAMBDA", "0.01"))
 DUAL_KB_RETRIEVE_TOP_K = int(os.getenv("DUAL_KB_RETRIEVE_TOP_K", "3"))
+DUAL_KB_RRF_K = int(os.getenv("DUAL_KB_RRF_K", "60"))
+# 已晋升黄金卡快筛阈值（相似度 >= 阈值且工况硬校验通过时可直接复用）
+DUAL_KB_FAST_MATCH_THRESHOLD = float(os.getenv("DUAL_KB_FAST_MATCH_THRESHOLD", "0.93"))
 # 工况边界读前硬过滤：drop（直接剔除越界卡片）| downgrade（大幅降权并显式标越界警告）
 DUAL_KB_BOUNDARY_FILTER_ENABLED = os.getenv("DUAL_KB_BOUNDARY_FILTER_ENABLED", "true").lower() == "true"
 DUAL_KB_BOUNDARY_MISMATCH_MODE = os.getenv("DUAL_KB_BOUNDARY_MISMATCH_MODE", "drop").lower()

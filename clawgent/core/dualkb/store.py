@@ -24,6 +24,7 @@ from .cards import (
     STATUS_EXPIRED,
     STATUS_PROMOTED,
     STATUS_STAGING,
+    STATUS_SUPERSEDED,
     CitationSource,
     KnowledgeCard,
 )
@@ -47,6 +48,9 @@ CREATE TABLE IF NOT EXISTS knowledge_cards (
     expires_at             TEXT,
     promoted_at            TEXT,
     promoted_by            TEXT,
+    valid_from             TEXT,
+    valid_until            TEXT,
+    supersedes_card_id     TEXT,
     updated_at             TEXT
 );
 
@@ -78,9 +82,18 @@ CREATE TABLE IF NOT EXISTS conflict_audit (
     resolved_at  TEXT
 );
 
+CREATE TABLE IF NOT EXISTS card_links (
+    src_card_id  TEXT NOT NULL,
+    dst_card_id  TEXT NOT NULL,
+    shared_key   TEXT NOT NULL,
+    created_at   TEXT,
+    PRIMARY KEY (src_card_id, dst_card_id, shared_key)
+);
+
 CREATE INDEX IF NOT EXISTS idx_cards_status   ON knowledge_cards (status, expires_at);
 CREATE INDEX IF NOT EXISTS idx_cards_hits     ON knowledge_cards (status, hit_count);
 CREATE INDEX IF NOT EXISTS idx_conflict_state ON conflict_audit (status);
+CREATE INDEX IF NOT EXISTS idx_card_links_src ON card_links (src_card_id);
 """
 
 
@@ -140,14 +153,20 @@ class KnowledgeCardStore:
             conn.execute("PRAGMA synchronous=NORMAL")
             conn.execute("PRAGMA busy_timeout=15000")
             conn.executescript(SCHEMA)
-            # 兼容历史 SQLite 库：补齐 card_citations.source_type 列
-            cols = {
+            # 兼容历史 SQLite 库：补齐 card_citations.source_type 与双时态列
+            cit_cols = {
                 r[1] for r in conn.execute("PRAGMA table_info(card_citations)").fetchall()
             }
-            if "source_type" not in cols:
+            if "source_type" not in cit_cols:
                 conn.execute(
                     "ALTER TABLE card_citations ADD COLUMN source_type TEXT DEFAULT 'web'"
                 )
+            card_cols = {
+                r[1] for r in conn.execute("PRAGMA table_info(knowledge_cards)").fetchall()
+            }
+            for col in ("valid_from", "valid_until", "supersedes_card_id"):
+                if col not in card_cols:
+                    conn.execute(f"ALTER TABLE knowledge_cards ADD COLUMN {col} TEXT")
             conn.commit()
             self._conn = conn
             return conn
@@ -195,13 +214,14 @@ class KnowledgeCardStore:
     # ---- 写：卡片 ----
 
     def insert_card(self, card: KnowledgeCard) -> bool:
-        """插入或更新卡片本体（citations 由 replace_citations 单独维护）。"""
+        """插入或更新卡片本体，同步维护 citations 与 1-hop 实体邻接边。"""
         ok = self._execute(
             "INSERT INTO knowledge_cards (card_id, standardized_query, atomic_conclusion,"
             " domain_tags, boundary_conditions, status, confidence_score,"
             " independent_source_count, hit_count, negative_feedback, origin_run_id,"
-            " origin_claim_id, created_at, expires_at, promoted_at, promoted_by, updated_at)"
-            " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) "
+            " origin_claim_id, created_at, expires_at, promoted_at, promoted_by,"
+            " valid_from, valid_until, supersedes_card_id, updated_at)"
+            " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) "
             "ON CONFLICT(card_id) DO UPDATE SET "
             "standardized_query=excluded.standardized_query,"
             "atomic_conclusion=excluded.atomic_conclusion,"
@@ -213,6 +233,8 @@ class KnowledgeCardStore:
             "origin_run_id=excluded.origin_run_id, origin_claim_id=excluded.origin_claim_id,"
             "created_at=excluded.created_at, expires_at=excluded.expires_at,"
             "promoted_at=excluded.promoted_at, promoted_by=excluded.promoted_by,"
+            "valid_from=excluded.valid_from, valid_until=excluded.valid_until,"
+            "supersedes_card_id=excluded.supersedes_card_id,"
             "updated_at=excluded.updated_at",
             (
                 card.card_id, card.standardized_query, card.atomic_conclusion,
@@ -221,12 +243,99 @@ class KnowledgeCardStore:
                 card.status, card.confidence_score, card.independent_source_count,
                 card.hit_count, card.negative_feedback, card.origin_run_id,
                 card.origin_claim_id, _iso(card.created_at), _iso(card.expires_at),
-                _iso(card.promoted_at), card.promoted_by, _now_iso(),
+                _iso(card.promoted_at), card.promoted_by,
+                _iso(card.valid_from or card.created_at), _iso(card.valid_until),
+                card.supersedes_card_id or "", _now_iso(),
             ),
         )
         if ok:
             self.replace_citations(card.card_id, card.citations)
+            self._auto_link_card(card)
         return bool(ok)
+
+    def _card_entity_keys(self, card: KnowledgeCard) -> set[str]:
+        """抽取用于 1-hop 卡片互链的实体键（领域标签 + 规范标准号）。"""
+        keys: set[str] = set()
+        for tag in card.domain_tags or []:
+            t = str(tag).strip()
+            if len(t) >= 2:
+                keys.add(t.lower())
+        for b in card.boundary_conditions or []:
+            if b.standard_code:
+                keys.add(b.standard_code.strip().lower())
+        return keys
+
+    def _auto_link_card(self, card: KnowledgeCard) -> None:
+        """写入新卡时按共享实体键自动与活跃卡片建立双向 1-hop 邻接边。"""
+        keys = self._card_entity_keys(card)
+        if not keys or not card.card_id:
+            return
+        conn = self._connect()
+        if conn is None:
+            return
+        with self._lock:
+            try:
+                rows = conn.execute(
+                    "SELECT card_id, domain_tags, boundary_conditions FROM knowledge_cards "
+                    "WHERE card_id != ? AND status IN (?, ?)",
+                    (card.card_id, STATUS_STAGING, STATUS_PROMOTED),
+                ).fetchall()
+                now = _now_iso()
+                link_rows: list[tuple[str, str, str, str]] = []
+                for other_id, raw_tags, raw_bounds in rows:
+                    other_keys: set[str] = set()
+                    try:
+                        for t in json.loads(raw_tags or "[]"):
+                            ts = str(t).strip()
+                            if len(ts) >= 2:
+                                other_keys.add(ts.lower())
+                        for b in json.loads(raw_bounds or "[]"):
+                            if isinstance(b, dict) and b.get("standard_code"):
+                                other_keys.add(str(b["standard_code"]).strip().lower())
+                    except (TypeError, ValueError):
+                        continue
+                    shared = keys & other_keys
+                    for sk in shared:
+                        link_rows.append((card.card_id, other_id, sk, now))
+                        link_rows.append((other_id, card.card_id, sk, now))
+                if link_rows:
+                    conn.executemany(
+                        "INSERT OR IGNORE INTO card_links (src_card_id, dst_card_id,"
+                        " shared_key, created_at) VALUES (?,?,?,?)",
+                        link_rows,
+                    )
+                    conn.commit()
+            except Exception as e:
+                print(f"[KnowledgeCardStore] 自动建链失败: {e}")
+
+    def get_linked_cards(self, card_ids: Iterable[str], limit: int = 5) -> list[dict]:
+        """按 1-hop 邻接表召回关联的活跃卡片（STAGING / PROMOTED），去重排除自身。"""
+        src_ids = [str(c).strip() for c in card_ids if str(c).strip()]
+        if not src_ids:
+            return []
+        placeholders = ",".join("?" for _ in src_ids)
+        sql = (
+            f"SELECT kc.*, cl.shared_key FROM card_links cl "
+            f"JOIN knowledge_cards kc ON kc.card_id = cl.dst_card_id "
+            f"WHERE cl.src_card_id IN ({placeholders}) "
+            f"AND cl.dst_card_id NOT IN ({placeholders}) "
+            f"AND kc.status IN (?, ?) "
+            f"GROUP BY kc.card_id "
+            f"ORDER BY kc.hit_count DESC, kc.updated_at DESC LIMIT ?"
+        )
+        params = tuple(src_ids) + tuple(src_ids) + (STATUS_STAGING, STATUS_PROMOTED, limit)
+        return self._query(sql, params)
+
+    def supersede_card(self, old_card_id: str, new_card: KnowledgeCard) -> bool:
+        """双时态版本替代：旧卡置 SUPERSEDED 并写入 valid_until，新卡建链入池。"""
+        now = _now_iso()
+        self._execute(
+            "UPDATE knowledge_cards SET status=?, valid_until=?, updated_at=? "
+            "WHERE card_id=?",
+            (STATUS_SUPERSEDED, now, now, old_card_id),
+        )
+        new_card.supersedes_card_id = old_card_id
+        return self.insert_card(new_card)
 
     def replace_citations(self, card_id: str, citations: Iterable[CitationSource]) -> None:
         rows = [

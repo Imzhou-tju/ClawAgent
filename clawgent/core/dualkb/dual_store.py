@@ -46,6 +46,7 @@ from .boundary import (
 from .cards import (
     STATUS_CONFLICT_PENDING,
     STATUS_STAGING,
+    STATUS_SUPERSEDED,
     TIER_GOLDEN,
     TIER_STAGING,
     BoundaryCondition,
@@ -256,6 +257,117 @@ class DualKnowledgeStore:
         candidates.sort(key=lambda c: c["final_score"], reverse=True)
         return candidates[:top_k]
 
+    async def retrieve_with_weighted_rrf(
+        self,
+        query: str,
+        top_k: int | None = None,
+        rrf_k: int | None = None,
+    ) -> list[dict]:
+        """统一加权 RRF 融合：Golden 与 Staging 各自独立排序后再融合，消除跨量纲漂移。"""
+        top_k = top_k or config.DUAL_KB_RETRIEVE_TOP_K
+        k_val = int(rrf_k or config.DUAL_KB_RRF_K)
+        now = datetime.now(timezone.utc)
+        query_conditions = (
+            extract_query_conditions(query)
+            if config.DUAL_KB_BOUNDARY_FILTER_ENABLED
+            else []
+        )
+        staging_fetch_k = max(top_k * 3, 6) if query_conditions else top_k * 2
+
+        golden_hits: list[tuple] = []
+        staging_hits: list[tuple] = []
+        try:
+            golden_hits, staging_hits = await asyncio.gather(
+                asyncio.to_thread(self.golden.similarity_search_with_score, query, top_k * 2),
+                asyncio.to_thread(
+                    self.staging.similarity_search_with_score,
+                    query, staging_fetch_k, {"status": STATUS_STAGING},
+                ),
+                return_exceptions=True,
+            )
+        except Exception as e:
+            print(f"[DualKB] 加权 RRF 召回异常: {e}")
+        golden_hits = golden_hits if isinstance(golden_hits, list) else []
+        staging_hits = staging_hits if isinstance(staging_hits, list) else []
+
+        golden_ranked = sorted(
+            golden_hits, key=lambda pair: _to_similarity(pair[1]), reverse=True,
+        )
+        staging_ranked = sorted(
+            self._score_staging_hits(staging_hits, query_conditions, now),
+            key=lambda item: item["final_score"],
+            reverse=True,
+        )
+
+        merged: list[dict] = []
+        for rank, (doc, score) in enumerate(golden_ranked, 1):
+            sim = _to_similarity(score)
+            rrf_score = 1.0 / (k_val + rank)
+            merged.append({
+                "doc": doc, "tier": TIER_GOLDEN, "alpha": 1.0,
+                "decay": 1.0, "raw_score": sim,
+                "final_score": rrf_score, "rrf_score": rrf_score,
+                "boundary_mismatch": False, "boundary_mismatch_reason": "",
+            })
+        for rank, item in enumerate(staging_ranked, 1):
+            item.pop("meta", None)
+            penalty = (
+                config.DUAL_KB_BOUNDARY_MISMATCH_PENALTY
+                if item["boundary_mismatch"]
+                else 1.0
+            )
+            weight = item["alpha"] * item["decay"] * penalty
+            rrf_score = weight / (k_val + rank)
+            item["rrf_score"] = rrf_score
+            item["final_score"] = rrf_score
+            merged.append(item)
+
+        merged.sort(key=lambda c: c["rrf_score"], reverse=True)
+        return merged[:top_k]
+
+    async def fast_match_promoted_card(
+        self,
+        query: str,
+        threshold: float | None = None,
+    ) -> dict | None:
+        """已晋升黄金卡快筛：高相似且通过工况硬校验时直接复用，减少重复外部调研。"""
+        th = config.DUAL_KB_FAST_MATCH_THRESHOLD if threshold is None else float(threshold)
+        query_conditions = (
+            extract_query_conditions(query)
+            if config.DUAL_KB_BOUNDARY_FILTER_ENABLED
+            else []
+        )
+        try:
+            hits = await asyncio.to_thread(
+                self.golden.similarity_search_with_score, query, 3
+            )
+        except Exception as e:
+            print(f"[DualKB] 黄金卡快筛异常: {e}")
+            return None
+
+        for doc, dist in hits or []:
+            meta = getattr(doc, "metadata", {}) or {}
+            if not meta.get("promoted_from_staging"):
+                continue
+            sim = _to_similarity(dist)
+            if sim < th:
+                continue
+            check = self._check_staging_boundary(doc, meta, query_conditions)
+            if not check.compatible:
+                continue
+            return {
+                "card_id": str(meta.get("card_id", "")),
+                "similarity": sim,
+                "content": getattr(doc, "page_content", "") or "",
+                "tier": TIER_GOLDEN,
+                "metadata": meta,
+            }
+        return None
+
+    def expand_linked_cards(self, card_ids: list[str], limit: int = 5) -> list[dict]:
+        """按 SQLite 1-hop 邻接表带出同实体关联卡片。"""
+        return self.cards.get_linked_cards(card_ids, limit=limit)
+
     async def staging_candidates_for_search(self, query: str, top_k: int | None = None
                                             ) -> list[dict]:
         """给研究链路 hybrid_search 用的 Staging 通道（带工况硬过滤与衰减排序）。"""
@@ -405,7 +517,7 @@ class DualKnowledgeStore:
                         "SKIPPED", run_id, claim_id, sub_query,
                         f"核心库已覆盖（相似度 {sim:.2f}），仅记录术语映射")
 
-            # ---- Stage 3：Staging 幂等合并 / 冲突熔断 ----
+            # ---- Stage 3：Staging 幂等合并 / 双时态版本替代 / 冲突熔断 ----
             staging_hits = await asyncio.to_thread(
                 self.staging.similarity_search_with_score,
                 card.standardized_query, 1, {"status": STATUS_STAGING})
@@ -415,17 +527,34 @@ class DualKnowledgeStore:
                     existing = staging_hits[0][0]
                     existing_meta = getattr(existing, "metadata", {}) or {}
                     existing_id = str(existing_meta.get("card_id", ""))
-                    consistent = await self._check_conclusion_consistency(
-                        getattr(existing, "page_content", ""), card.atomic_conclusion)
-                    if consistent:
+                    existing_text = getattr(existing, "page_content", "") or ""
+                    relation = await self._classify_conclusion_relation(existing_text, card)
+                    if relation == "CONSISTENT":
                         self.cards.merge_citations_and_extend_ttl(
                             existing_id, citations, config.DUAL_KB_TTL_EXTEND_DAYS)
                         return self._emit_result(
                             "MERGED", run_id, claim_id, sub_query,
                             f"与存量卡片 {existing_id} 一致，已合并信源并续期 "
                             f"{config.DUAL_KB_TTL_EXTEND_DAYS} 天")
+                    if relation == "SUPERSEDED":
+                        # 双时态版本替代：旧卡置 SUPERSEDED 退出召回，新卡建链入池
+                        base_id = make_card_id(card.standardized_query)
+                        card.card_id = (
+                            f"{base_id}_v{int(datetime.now(timezone.utc).timestamp())}"
+                            if base_id == existing_id
+                            else base_id
+                        )
+                        card.status = STATUS_STAGING
+                        self.cards.supersede_card(existing_id, card)
+                        await self._update_staging_status(existing_id, STATUS_SUPERSEDED)
+                        await asyncio.to_thread(
+                            self.staging.add_card, card.card_id, card_text, card_metadata(card)
+                        )
+                        return self._emit_result(
+                            "SUPERSEDED", run_id, claim_id, sub_query,
+                            f"新版本卡片 {card.card_id} 已替代旧卡 {existing_id}（旧卡归档退出召回）")
                     self.cards.update_card_status(existing_id, STATUS_CONFLICT_PENDING)
-                    await self._pause_staging_card(existing_id)
+                    await self._update_staging_status(existing_id, STATUS_CONFLICT_PENDING)
                     conflict_id = self.cards.log_conflict(
                         existing_id, "", f"新调研结论与存量卡片冲突: {sub_query[:200]}")
                     emit(KNOWLEDGE_CARD_CONFLICT, status=STATUS_DEGRADED, metadata={
@@ -455,31 +584,63 @@ class DualKnowledgeStore:
                 "reason": str(e)[:200]})
             return f"ERROR: 异步回写失败 - {e}"
 
-    async def _pause_staging_card(self, card_id: str) -> None:
-        """把熔断卡片在向量集合里的状态改成 CONFLICT_PENDING。
-
-        集合侧改状态失败不回滚 SQL 状态：SQL 是治理真源，向量侧不一致
-        最多让卡片多暴露一轮，下一次回写或治理扫描会再次纠正。
-        """
+    async def _update_staging_status(self, card_id: str, new_status: str) -> None:
+        """同步更新向量集合里的卡片状态（CONFLICT_PENDING / SUPERSEDED）。"""
         try:
-            meta = {"card_id": card_id, "status": STATUS_CONFLICT_PENDING}
+            meta = {"card_id": card_id, "status": new_status}
             await asyncio.to_thread(self.staging.update_metadata, card_id, meta)
         except Exception as e:
-            print(f"[DualKB] 向量侧状态更新失败（SQL 已熔断）: {e}")
+            print(f"[DualKB] 向量侧状态更新失败（SQL 已更新为 {new_status}）: {e}")
 
-    async def _check_conclusion_consistency(self, existing_text: str,
-                                            new_conclusion: str) -> bool:
-        """存量卡片与新结论是否一致。
-
-        LLM 判定失败时按「不一致」处理（熔断侧）：暂停一张卡片等人裁决是
-        可逆的，放一组相互矛盾的结论进检索池不可逆。
-        """
-        try:
-            result = await self.extractor.acheck_consistency(existing_text, new_conclusion)
-            return bool(result)
-        except Exception as e:
-            print(f"[DualKB] 一致性判定失败，按冲突处理: {e}")
+    @staticmethod
+    def _detect_standard_supersession(existing_text: str, new_card: KnowledgeCard) -> bool:
+        """确定性标准版本替代探测：同标准族且新卡年份严格晚于旧卡年份。"""
+        old_stds = [
+            c for c in extract_query_conditions(existing_text)
+            if c.metric_key == "standard_code" and c.standard_family and c.standard_year
+        ]
+        if not old_stds:
             return False
+        new_stds = [
+            c for c in boundaries_from_dicts(new_card.boundary_conditions)
+            if c.metric_key == "standard_code" and c.standard_family and c.standard_year
+        ]
+        for ns in new_stds:
+            for os_ in old_stds:
+                if ns.standard_family == os_.standard_family and int(ns.standard_year) > int(os_.standard_year):
+                    return True
+        return False
+
+    async def _classify_conclusion_relation(
+        self,
+        existing_text: str,
+        new_card: KnowledgeCard,
+    ) -> str:
+        """三分类存量关系：CONSISTENT / SUPERSEDED / CONFLICT。
+
+        先走零 LLM 的标准版本年份比对；未命中时优先调用三分类 acheck_relation，
+        若协作者仅实现旧二分类 acheck_consistency 则无缝降级兼容。
+        """
+        if self._detect_standard_supersession(existing_text, new_card):
+            return "SUPERSEDED"
+        try:
+            if hasattr(self.extractor, "acheck_relation"):
+                rel = str(
+                    await self.extractor.acheck_relation(
+                        existing_text, new_card.atomic_conclusion
+                    )
+                    or "CONFLICT"
+                ).strip().upper()
+                if rel in ("CONSISTENT", "SUPERSEDED", "CONFLICT"):
+                    return rel
+                return "CONFLICT"
+            ok = await self.extractor.acheck_consistency(
+                existing_text, new_card.atomic_conclusion
+            )
+            return "CONSISTENT" if ok else "CONFLICT"
+        except Exception as e:
+            print(f"[DualKB] 关系判定失败，按冲突处理: {e}")
+            return "CONFLICT"
 
     def _reject(self, run_id: str, claim_id: str, sub_query: str, reason: str) -> str:
         emit(KNOWLEDGE_CARD, status=STATUS_DEGRADED, metadata={
@@ -666,7 +827,10 @@ _EXTRACT_PROMPT = """你是工程知识结构化提炼器。把一次经过多�
   "domain_tags": ["..."],
   "boundary_conditions": [{{"parameter": "...", "value_range": "..."}}]}}"""
 
-_CONSISTENCY_PROMPT = """判断两条工程结论是否一致（相同结论，或一条是另一条的细化/特例）。
+_RELATION_PROMPT = """判断新结论相对于存量工程卡片的关系，严格三选一：
+- CONSISTENT：结论一致，或新结论是对存量卡片的补充细化；
+- SUPERSEDED：明确是更新版本的标准/规范/工艺替代了旧版本（旧版已过时失效）；
+- CONFLICT：同代标准或同工况下存在数值方向、适用边界或结论主张的实质矛盾。
 
 存量卡片:
 {existing}
@@ -674,8 +838,7 @@ _CONSISTENCY_PROMPT = """判断两条工程结论是否一致（相同结论，�
 新结论:
 {new}
 
-只要数值方向、适用边界或结论主张存在冲突，就判不一致。
-拿不准时判不一致。严格只输出 JSON: {{"consistent": true}} 或 {{"consistent": false}}"""
+拿不准时判 CONFLICT。严格只输出 JSON: {{"relation": "CONSISTENT" | "SUPERSEDED" | "CONFLICT"}}"""
 
 
 class CardExtractor:
@@ -709,8 +872,11 @@ class CardExtractor:
         return card
 
     async def acheck_consistency(self, existing_text: str, new_conclusion: str) -> bool:
-        return await asyncio.to_thread(self._consistency_sync, existing_text,
-                                       new_conclusion)
+        rel = await self.acheck_relation(existing_text, new_conclusion)
+        return rel == "CONSISTENT"
+
+    async def acheck_relation(self, existing_text: str, new_conclusion: str) -> str:
+        return await asyncio.to_thread(self._relation_sync, existing_text, new_conclusion)
 
     def _extract_sync(self, payload: dict) -> KnowledgeCard | None:
         import json
@@ -762,20 +928,24 @@ class CardExtractor:
             print(f"[DualKB] 卡片提炼/解析失败: {e}")
             return None
 
-    def _consistency_sync(self, existing_text: str, new_conclusion: str) -> bool:
+    def _relation_sync(self, existing_text: str, new_conclusion: str) -> str:
         import json
         import re
 
         from ..research.reliability import reliable_llm_call
 
-        prompt = _CONSISTENCY_PROMPT.format(
+        prompt = _RELATION_PROMPT.format(
             existing=existing_text[:1500], new=new_conclusion[:800])
 
-        def _parse(raw: str) -> bool:
+        def _parse(raw: str) -> str:
             m = re.search(r"\{.*\}", raw, re.DOTALL)
             if not m:
                 raise ValueError(f"无法从输出中提取 JSON: {raw[:200]}")
-            return bool(json.loads(m.group(0)).get("consistent", False))
+            data = json.loads(m.group(0))
+            rel = str(data.get("relation", "") or "").strip().upper()
+            if rel in ("CONSISTENT", "SUPERSEDED", "CONFLICT"):
+                return rel
+            return "CONSISTENT" if data.get("consistent") else "CONFLICT"
 
         try:
             raw = reliable_llm_call(
@@ -783,11 +953,11 @@ class CardExtractor:
                 fallback=None, query=new_conclusion[:200],
                 context={"existing": existing_text[:200]})
             if raw is None:
-                return False
+                return "CONFLICT"
             return _parse(str(raw))
         except Exception as e:
-            print(f"[DualKB] 一致性判定失败: {e}")
-            return False
+            print(f"[DualKB] 关系判定失败: {e}")
+            return "CONFLICT"
 
 
 _store: DualKnowledgeStore | None = None
