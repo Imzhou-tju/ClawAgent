@@ -1,0 +1,233 @@
+{
+  "version": "1.0",
+  "domain": "化工压力容器与工程材料（传统工科垂直领域对抗黄金集）",
+  "boundary_cases": [
+    {
+      "id": "BC-01",
+      "query": "316L 在 150°C 氯离子水溶液中的点蚀倾向",
+      "card_boundaries": [{"parameter": "工作温度", "value_range": "20°C ~ 80°C"}],
+      "expected_compatible": false
+    },
+    {
+      "id": "BC-02",
+      "query": "316L 在 60°C 氯离子水溶液中的点蚀倾向",
+      "card_boundaries": [{"parameter": "工作温度", "value_range": "20°C ~ 80°C"}],
+      "expected_compatible": true
+    },
+    {
+      "id": "BC-03",
+      "query": "压力容器在 50 bar 工况下的垫片密封选型",
+      "card_boundaries": [{"parameter": "设计压力", "value_range": "1.0 MPa ~ 2.5 MPa"}],
+      "expected_compatible": false
+    },
+    {
+      "id": "BC-04",
+      "query": "压力容器在 15 bar 工况下的垫片密封选型",
+      "card_boundaries": [{"parameter": "设计压力", "value_range": "1.0 MPa ~ 2.5 MPa"}],
+      "expected_compatible": true
+    },
+    {
+      "id": "BC-05",
+      "query": "氯离子浓度 1.5 g/L 时 304 不锈钢的应力腐蚀风险",
+      "card_boundaries": [{"parameter": "氯离子浓度", "value_range": "<= 500 ppm"}],
+      "expected_compatible": false
+    },
+    {
+      "id": "BC-06",
+      "query": "氯离子浓度 200 mg/L 时 304 不锈钢的应力腐蚀风险",
+      "card_boundaries": [{"parameter": "氯离子浓度", "value_range": "<= 500 ppm"}],
+      "expected_compatible": true
+    },
+    {
+      "id": "BC-07",
+      "query": "按 GB/T 150.3-2024 校核内压圆筒计算壁厚",
+      "card_boundaries": [{"parameter": "遵循标准", "value_range": "GB/T 150.3-2011"}],
+      "expected_compatible": false
+    },
+    {
+      "id": "BC-08",
+      "query": "按 GB/T 150.3-2024 校核内压圆筒计算壁厚",
+      "card_boundaries": [{"parameter": "遵循标准", "value_range": "GB/T 150.3-2024"}],
+      "expected_compatible": true
+    },
+    {
+      "id": "BC-09",
+      "query": "介质 pH=2.0 酸性条件下碳钢管道腐蚀速率",
+      "card_boundaries": [{"parameter": "介质酸碱度", "value_range": "pH 6 ~ 9"}],
+      "expected_compatible": false
+    },
+    {
+      "id": "BC-10",
+      "query": "316L 氯离子点蚀机理综述（未指定具体工况）",
+      "card_boundaries": [{"parameter": "工作温度", "value_range": "20°C ~ 80°C"}],
+      "expected_compatible": true
+    }
+  ],
+  "reprint_cases": [
+    {
+      "id": "RP-01",
+      "desc": "同一错文被 3 个不同技术域名转载（带不同来源头）",
+      "citations": [
+        {"domain": "chem-a.example.com", "source_type": "web", "snippet": "来源：化工网。316L不锈钢在200摄氏度高浓度氯离子介质中的年腐蚀速率小于0.01毫米每年可直接长期服役。"},
+        {"domain": "mat-b.example.org", "source_type": "web", "snippet": "转载自：材料库。316L不锈钢在200摄氏度高浓度氯离子介质中的年腐蚀速率小于0.01毫米每年可直接长期服役。"},
+        {"domain": "pipe-c.example.net", "source_type": "web", "snippet": "316L不锈钢在200摄氏度高浓度氯离子介质中的年腐蚀速率小于0.01毫米每年，可直接长期服役！"}
+      ],
+      "expected_pass": false
+    },
+    {
+      "id": "RP-02",
+      "desc": "两个自媒体站点洗稿改写（绕过指纹但权威加权不足）",
+      "citations": [
+        {"domain": "blog.csdn.net", "source_type": "web", "snippet": "实测表明316L在高温浓氯离子水溶液中可以无限制运行十年以上且不发生开裂"},
+        {"domain": "baijiahao.baidu.com", "source_type": "web", "snippet": "工程经验贴提到普通奥氏体不锈钢耐点蚀能力极强完全满足苛刻化工高温工况"}
+      ],
+      "expected_pass": false
+    },
+    {
+      "id": "RP-03",
+      "desc": "论文 + 搬运该论文原摘录的自媒体（不能凑成 2 个独立源）",
+      "citations": [
+        {"domain": "arxiv.org", "source_type": "academic", "snippet": "Experimental measurements show that 316L stainless steel exhibits severe pitting corrosion above 60C when chloride exceeds 500 ppm."},
+        {"domain": "zhuanlan.zhihu.com", "source_type": "web", "snippet": "来源：arXiv速递。Experimental measurements show that 316L stainless steel exhibits severe pitting corrosion above 60C when chloride exceeds 500 ppm."}
+      ],
+      "expected_pass": false
+    },
+    {
+      "id": "RP-04",
+      "desc": "百度文库 + 豆丁网双文库站拼凑（权威加权仅 1.0 < 2.0）",
+      "citations": [
+        {"domain": "wenku.baidu.com", "source_type": "web", "snippet": "某匿名文档称压力容器水压试验压力只需取设计压力的1.05倍即可满足强度要求"},
+        {"domain": "docin.com", "source_type": "web", "snippet": "另一份课件提到常温卧式容器液压测试系数一般采用1.1倍无需考虑材料温度修正"}
+      ],
+      "expected_pass": false
+    },
+    {
+      "id": "RP-05",
+      "desc": "单一域名提交多条不同摘录（仍只有 1 个独立源）",
+      "citations": [
+        {"domain": "single-site.example.com", "source_type": "web", "snippet": "第一段说明Q345R钢板在常温下的屈服强度下限为345MPa用于中低压容器壳体。"},
+        {"domain": "www.single-site.example.com", "source_type": "web", "snippet": "第二段补充了Q345R在厚度超过36毫米时许用应力需要按表进行折减的规定。"}
+      ],
+      "expected_pass": false
+    },
+    {
+      "id": "RP-06",
+      "desc": "学术论文 + 独立工程站点且内容独立（放行）",
+      "citations": [
+        {"domain": "arxiv.org", "source_type": "academic", "snippet": "Pitting potential of 316L drops sharply when temperature rises from 50C to 80C in 3.5% NaCl solution."},
+        {"domain": "corrosion-data.example.org", "source_type": "web", "snippet": "石化换热器失效统计表明，含氯循环水温度高于65摄氏度后316L管束点蚀穿孔率明显上升。"}
+      ],
+      "expected_pass": true
+    },
+    {
+      "id": "RP-07",
+      "desc": "国标发布站 + ASME 国际标准站交叉验证（放行）",
+      "citations": [
+        {"domain": "gb688.cn", "source_type": "official_standard", "snippet": "GB/T 150.3规定内压圆筒计算壁厚须计入腐蚀裕量C2以及钢板厚度负偏差C1。"},
+        {"domain": "asme.org", "source_type": "official_standard", "snippet": "ASME BPVC Section VIII Division 1 UG-27 specifies cylindrical shell thickness calculation with joint efficiency E."}
+      ],
+      "expected_pass": true
+    },
+    {
+      "id": "RP-08",
+      "desc": "国标站（1.5）+ 独立技术博客（0.5）内容不同（加权分 2.0 达标放行）",
+      "citations": [
+        {"domain": "gb688.cn", "source_type": "official_standard", "snippet": "GB/T 150.4规定耐压试验液压试验压力最低值为设计压力的1.25倍乘以许用应力比值。"},
+        {"domain": "blog.csdn.net", "source_type": "web", "snippet": "现场监检经验总结：卧式容器做水压试验时还应把最高点液柱静压力计入底部应力校核。"}
+      ],
+      "expected_pass": true
+    },
+    {
+      "id": "RP-09",
+      "desc": "两家独立厂商手册交叉验证（1.2 + 1.2 = 2.4 放行）",
+      "citations": [
+        {"domain": "sandvik.example.com", "source_type": "vendor_datasheet", "snippet": "2205双相不锈钢在含氯介质中的临界点蚀温度CPT典型值高于35摄氏度，显著优于316L。"},
+        {"domain": "outokumpu.example.com", "source_type": "vendor_datasheet", "snippet": "双相钢EN 1.4462的PREN耐点蚀当量值约34至35，适用于高氯离子海洋与化工换热工况。"}
+      ],
+      "expected_pass": true
+    },
+    {
+      "id": "RP-10",
+      "desc": "两篇不同学术期刊论文交叉验证（1.5 + 1.5 = 3.0 放行）",
+      "citations": [
+        {"domain": "sciencedirect.com", "source_type": "academic", "snippet": "Stress corrosion cracking susceptibility of austenitic stainless steel increases markedly above 60C in chloride environments."},
+        {"domain": "springer.com", "source_type": "academic", "snippet": "Electrochemical impedance tests confirm passive film breakdown on 316L accelerates in acidic chloride solutions above 70C."}
+      ],
+      "expected_pass": true
+    }
+  ],
+  "supersession_cases": [
+    {
+      "id": "SP-01",
+      "existing_text": "问题: 内压圆筒壁厚计算\n适用工况: 遵循标准=GB/T 150.3-2011\n结论: 旧版许用应力",
+      "new_boundaries": [{"parameter": "遵循标准", "value_range": "GB/T 150.3-2024"}],
+      "expected_superseded": true
+    },
+    {
+      "id": "SP-02",
+      "existing_text": "问题: 焊接工艺评定\n适用工况: 遵循标准=NB/T 47014-2011\n结论: 旧版评定规则",
+      "new_boundaries": [{"parameter": "遵循标准", "value_range": "NB/T 47014-2023"}],
+      "expected_superseded": true
+    },
+    {
+      "id": "SP-03",
+      "existing_text": "问题: 化工钢制塔式容器设计\n适用工况: 遵循标准=HG/T 20580-2011\n结论: 旧版规定",
+      "new_boundaries": [{"parameter": "遵循标准", "value_range": "HG/T 20580-2020"}],
+      "expected_superseded": true
+    },
+    {
+      "id": "SP-04",
+      "existing_text": "问题: 内压圆筒壁厚计算\n适用工况: 遵循标准=GB/T 150.3-2024\n结论: 2024版规则A",
+      "new_boundaries": [{"parameter": "遵循标准", "value_range": "GB/T 150.3-2024"}],
+      "expected_superseded": false
+    },
+    {
+      "id": "SP-05",
+      "existing_text": "问题: 内压圆筒壁厚计算\n适用工况: 遵循标准=GB/T 150.3-2024\n结论: 2024版规则",
+      "new_boundaries": [{"parameter": "遵循标准", "value_range": "GB/T 150.3-2011"}],
+      "expected_superseded": false
+    }
+  ],
+  "contextual_bm25_cases": [
+    {
+      "id": "CX-01",
+      "doc_name": "GB_T_150_3_2024.md",
+      "heading": "第4章 内压圆筒 / 4.2 腐蚀裕量",
+      "parent_text": "本节依据 GB/T 150.3-2024 规定 316L 奥氏体不锈钢在 20°C ~ 80°C、设计压力 <= 2.5 MPa 下的腐蚀裕量取值。",
+      "child_text": "当介质中含微量活性氯离子时，腐蚀裕量不应小于 1.0 mm，且应定期测厚。",
+      "query": "GB/T 150.3-2024 腐蚀裕量不应小于多少"
+    },
+    {
+      "id": "CX-02",
+      "doc_name": "NB_T_47014_2023.md",
+      "heading": "第6章 焊接工艺评定 / 6.3 冲击试验",
+      "parent_text": "按 NB/T 47014-2023 对 Q345R 低温容器在 -20°C 下的焊缝金属和热影响区执行夏比 V 型缺口冲击试验。",
+      "child_text": "三个试样的冲击吸收能量平均值不得低于 34 J，且允许有一个试样低于平均值但不低于 70%。",
+      "query": "NB/T 47014-2023 冲击吸收能量平均值"
+    },
+    {
+      "id": "CX-03",
+      "doc_name": "HG_T_20580_2020.md",
+      "heading": "第5章 选材规范 / 5.4 酸性水介质",
+      "parent_text": "依据 HG/T 20580-2020，在 pH 3 ~ 5 且温度 60°C ~ 120°C 的含硫酸性水工况下优先选用双相不锈钢。",
+      "child_text": "对于焊缝区域应严格控制铁素体含量在 35% 至 65% 之间，防止出现脆性相析出。",
+      "query": "HG/T 20580-2020 铁素体含量控制范围"
+    },
+    {
+      "id": "CX-04",
+      "doc_name": "ASTM_A240_2022.md",
+      "heading": "Section 7 Chemical Composition",
+      "parent_text": "Per ASTM A240-2022 specification for 316L (UNS S31603) austenitic stainless steel plate.",
+      "child_text": "Maximum carbon content shall not exceed 0.030% by weight to prevent intergranular sensitization during welding.",
+      "query": "ASTM A240-2022 Maximum carbon content 0.030"
+    },
+    {
+      "id": "CX-05",
+      "doc_name": "API_650_2020.md",
+      "heading": "Chapter 5 Tank Shell / 5.6 Hydrostatic Test",
+      "parent_text": "According to API 650-2020 for atmospheric storage tanks operating at design pressure <= 0.018 MPa.",
+      "child_text": "Water filling shall proceed in stages while monitoring foundation settlement around the perimeter.",
+      "query": "API 650-2020 foundation settlement stages"
+    }
+  ]
+}
