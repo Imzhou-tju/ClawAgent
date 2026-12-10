@@ -1,485 +1,1711 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ClawAgent · 多智能体全景可观测看板</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>智研枢 · KnowBase-Agent 调研与双库治理台</title>
 <style>
 /* ============================================================
-   设计令牌：浅色为基准，颜色只承载状态语义
+   工程标准活页规范库 · 自托管 OFL 字体与设计令牌
+   自托管 Barlow (SIL OFL 1.1) + JetBrains Mono (SIL OFL 1.1) + 中文清晰无衬线栈
+   三层冷调纸墨：深普鲁士蓝贯通导轨 / 工程图浅灰索引 / 微冷纸面主档案
    ============================================================ */
-:root {
-  --canvas:      #f6f7f9;
-  --surface:     #ffffff;
-  --surface-alt: #fbfcfd;
-  --line:        #e5e7eb;
-  --line-strong: #d0d7de;
-
-  --ink:   #1f2328;
-  --ink-2: #57606a;
-  --ink-3: #848d97;
-
-  --brand:      #2f6feb;
-  --brand-wash: #e8f0fe;
-
-  /* 状态色：前景用于文字/图标，底用于标签背景，边用于描边 */
-  --ok-fg:#1a7f37;  --ok-bg:#e8f5ec;   --ok-line:#b7e0c4;
-  --run-fg:#0969da; --run-bg:#e7f2fe;  --run-line:#b6d7f8;
-  --warn-fg:#9a6700;--warn-bg:#fdf3d8; --warn-line:#f0d98a;
-  --err-fg:#c0222e; --err-bg:#fdecec;  --err-line:#f5c2c4;
-  --idle-fg:#57606a;--idle-bg:#f0f2f4; --idle-line:#dcdfe3;
-
-  --radius: 8px;
-  --shadow: 0 1px 2px rgba(31,35,40,.04), 0 1px 1px rgba(31,35,40,.03);
-  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
-          "PingFang SC", "Microsoft YaHei", sans-serif;
-  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+@font-face {
+  font-family: "Barlow";
+  src: url("/fonts/barlow-latin-600-normal.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Barlow";
+  src: url("/fonts/barlow-latin-700-normal.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/fonts/jetbrains-mono-latin-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/fonts/jetbrains-mono-latin-600-normal.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
 }
 
-* { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  /* 表面色层 */
+  --rail-bg: #162e4d;
+  --rail-bg-hover: #1e3c63;
+  --rail-bg-active: #244875;
+  --rail-border: #274870;
+  --rail-ink: #ffffff;
+  --rail-ink-muted: #c2d6ee;
+  --rail-indicator: #7cb3f5;
 
-body {
-  font-family: var(--font);
-  background: var(--canvas);
+  --index-bg: #eef2f6;
+  --index-hover: #e4ebf2;
+  --surface: #fafbfd;
+  --surface-pure: #ffffff;
+  --surface-subtle: #f2f5f9;
+  --code-bg: #152538;
+  --code-ink: #e8f0fa;
+
+  /* 墨色与结构线 */
+  --ink: #132030;
+  --ink-2: #33465c;
+  --ink-3: #506276;
+  --rule: #d4dde8;
+  --rule-strong: #162e4d;
+  --rule-soft: #e2e8f0;
+
+  /* 语义色（WCAG AA >= 4.5:1） */
+  --brand: #1b467a;
+  --brand-hover: #13355e;
+  --brand-wash: #e8f0fa;
+  --brand-ink: #14365e;
+
+  --ok: #16653e;
+  --ok-wash: #eaf5ef;
+  --ok-border: #a7d7bd;
+
+  --warn: #8a5600;
+  --warn-wash: #fbf5e6;
+  --warn-border: #e5ca8b;
+
+  --err: #b84a1b;
+  --err-wash: #fdf2ed;
+  --err-border: #eab9a4;
+
+  --muted-tag: #4a5b6e;
+  --muted-wash: #eef2f6;
+  --muted-border: #cbd5e1;
+
+  /* 字体栈与清晰印刷阶梯（H1 26px / 数值 24px / H2 16px / 正文 14px） */
+  --font-display: "Barlow", "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei UI", sans-serif;
+  --font-sans: "Barlow", "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei UI", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Mono", "Consolas", ui-monospace, monospace;
+
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-body: 14px;
+  --text-lead: 15px;
+  --text-h2: 16px;
+  --text-kpi: 24px;
+  --text-h1: 26px;
+
+  --radius: 2px;
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --rail-w: 76px;
+  --index-w: 320px;
+}
+
+/* ---------- 浏览器表面定制 ---------- */
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background: var(--surface);
   color: var(--ink);
-  font-size: 13px;
+  font-family: var(--font-sans);
+  font-size: var(--text-body);
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
-/* 数字统一等宽，便于纵向比对 */
-.num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
+::selection {
+  background: #cfe0f5;
+  color: #0d2038;
+}
+
+input, select, textarea {
+  caret-color: var(--brand);
+  font-family: inherit;
+}
+
+a {
+  color: var(--brand);
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+.rail :focus-visible {
+  outline: 2px solid var(--rail-indicator);
+  outline-offset: -2px;
+}
+
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #c1cedc; border-radius: 0; }
+::-webkit-scrollbar-thumb:hover { background: #9db0c6; }
+
+h1, h2, h3, p, dl, dd, dt, ul { margin: 0; }
+.mono { font-family: var(--font-mono); }
+.din  { font-family: var(--font-display); font-variation-settings: "wdth" 94; }
+.num  { font-variant-numeric: tabular-nums; }
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+
+/* 统一线性 SVG 图标基准 */
+.ico {
+  width: 16px;
+  height: 16px;
+  display: inline-block;
+  vertical-align: -3px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ico-sm { width: 13px; height: 13px; vertical-align: -2px; }
+.ico-lg { width: 19px; height: 19px; vertical-align: middle; }
 
 /* ============================================================
-   顶部栏
+   外壳拓扑：全高贯通深普鲁士蓝导轨 + 全高贯通索引栏 + 主档案区
    ============================================================ */
-.topbar {
-  background: var(--surface);
-  border-bottom: 1px solid var(--line);
-  padding: 0 20px;
-  height: 54px;
+.app-shell {
+  display: grid;
+  grid-template-columns: var(--rail-w) minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+/* 外层自然撑满整页高度，绝不出现长页左下角露白 */
+.rail {
+  background: var(--rail-bg);
+  color: var(--rail-ink);
+  border-right: 1px solid var(--rail-border);
+  z-index: 30;
+}
+.rail-inner {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.rail-brand {
+  padding: 16px 8px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  border-bottom: 1px solid var(--rail-border);
+  text-align: center;
+}
+.rail-mark {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid var(--rail-indicator);
+  color: var(--rail-ink);
+  border-radius: var(--radius);
+}
+.rail-name {
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--rail-ink);
+}
+
+.rail-nav {
+  display: flex;
+  flex-direction: column;
+  padding: 10px 0;
+  gap: 2px;
+}
+
+.rail-btn {
+  position: relative;
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--rail-ink-muted);
+  padding: 12px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  transition: background-color 160ms var(--ease), color 160ms var(--ease);
+}
+.rail-btn:hover {
+  background: var(--rail-bg-hover);
+  color: var(--rail-ink);
+}
+.rail-btn.on {
+  background: var(--rail-bg-active);
+  color: var(--rail-ink);
+  font-weight: 600;
+}
+.rail-btn.on::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--rail-indicator);
+}
+
+.rail-foot {
+  margin-top: auto;
+  border-top: 1px solid var(--rail-border);
+  padding: 10px 6px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.rail-sync-btn {
+  width: 100%;
+  appearance: none;
+  border: 1px solid var(--rail-border);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--rail-ink-muted);
+  padding: 8px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  font-size: var(--text-xs);
+  font-family: var(--font-sans);
+  transition: background-color 160ms var(--ease), color 160ms var(--ease), border-color 160ms var(--ease);
+}
+.rail-sync-btn:hover {
+  background: var(--rail-bg-hover);
+  border-color: var(--rail-indicator);
+  color: var(--rail-ink);
+}
+.rail-sync-btn:disabled { opacity: 0.6; cursor: wait; }
+.rail-ro-tag {
+  font-size: var(--text-xs);
+  color: var(--rail-ink-muted);
+  font-family: var(--font-mono);
+  text-align: center;
+  line-height: 1.3;
+}
+
+/* ---------- 主工作区容器 ---------- */
+.app-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.workspace {
+  display: none;
+  flex: 1;
+  flex-direction: column;
+  min-height: 100vh;
+}
+.workspace.on { display: flex; }
+
+/* 顶部工作区状态栏（不再重复“智研枢”主品牌词） */
+.subbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 28px;
+  background: var(--surface-pure);
+  border-bottom: 1px solid var(--rule);
+  min-height: 46px;
+}
+.subbar-left {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  min-width: 0;
+}
+.subbar-title {
+  font-size: var(--text-body);
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.subbar-en {
+  font-size: var(--text-xs);
+  font-family: var(--font-mono);
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+.subbar-right {
   display: flex;
   align-items: center;
   gap: 14px;
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+  flex-shrink: 0;
+}
+.mode-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--surface-subtle);
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  font-family: var(--font-mono);
+}
+.mode-pill.is-demo {
+  border-color: var(--warn-border);
+  background: var(--warn-wash);
+  color: var(--warn);
+}
+
+/* 严格三段贯通：外层 stretch 撑满整页，内层 sticky 扣除 subbar 独立滚动 */
+.split-layout {
+  display: grid;
+  grid-template-columns: var(--index-w) minmax(0, 1fr);
+  align-items: stretch;
+  flex: 1;
+}
+
+/* ---------- 左侧全高贯通索引栏 ---------- */
+.index-col {
+  background: var(--index-bg);
+  border-right: 1px solid var(--rule);
+  min-width: 0;
+}
+.index-sticky {
   position: sticky;
   top: 0;
-  z-index: 30;
-}
-.brand { display: flex; align-items: center; gap: 9px; font-weight: 650; font-size: 14px; }
-.brand-mark {
-  width: 24px; height: 24px; border-radius: 6px;
-  background: var(--brand); color: #fff;
-  display: flex; align-items: center; justify-content: center;
-  font-size: 12px; font-weight: 800; letter-spacing: -.5px;
-}
-.brand-sub { color: var(--ink-3); font-weight: 400; font-size: 12px; }
-
-.topbar-spacer { margin-left: auto; }
-.search-wrap { position: relative; }
-.search-wrap input {
-  width: 230px; height: 30px;
-  padding: 0 10px 0 28px;
-  border: 1px solid var(--line-strong); border-radius: 6px;
-  font-size: 12.5px; font-family: var(--font); color: var(--ink);
-  background: var(--surface);
-}
-.search-wrap input:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-wash); }
-.search-wrap .icon { position: absolute; left: 9px; top: 7px; color: var(--ink-3); font-size: 12px; }
-
-.btn {
-  height: 30px; padding: 0 11px;
-  border: 1px solid var(--line-strong); border-radius: 6px;
-  background: var(--surface); color: var(--ink-2);
-  font-size: 12.5px; font-family: var(--font); font-weight: 500;
-  cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
-  transition: background .12s, border-color .12s, color .12s;
-}
-.btn:hover { background: var(--surface-alt); border-color: var(--ink-3); color: var(--ink); }
-.btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
-.btn-primary { background: var(--brand); border-color: var(--brand); color: #fff; }
-.btn-primary:hover { background: #2559c4; border-color: #2559c4; color: #fff; }
-
-select.btn { padding-right: 6px; }
-
-.stamp { font-size: 11.5px; color: var(--ink-3); display: flex; align-items: center; gap: 5px; }
-.dot-live {
-  width: 6px; height: 6px; border-radius: 50%;
-  background: var(--ok-fg); display: inline-block;
+  height: calc(100vh - 46px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
-/* ============================================================
-   主体骨架
-   ============================================================ */
-.layout {
-  display: grid;
-  grid-template-columns: 296px minmax(0, 1fr);
-  gap: 16px;
-  padding: 16px 20px 40px;
-  max-width: 1680px;
-  margin: 0 auto;
-  align-items: start;
+.index-head {
+  padding: 14px 16px 10px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.index-title {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--ink);
+}
+.index-count {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--ink-3);
 }
 
-.card {
-  background: var(--surface);
-  border: 1px solid var(--line);
+.search-box {
+  padding: 0 16px 10px;
+  flex-shrink: 0;
+}
+.search-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.search-field .ico {
+  position: absolute;
+  left: 10px;
+  color: var(--ink-3);
+  pointer-events: none;
+}
+.search-field input {
+  width: 100%;
+  height: 34px;
+  padding: 0 10px 0 32px;
+  border: 1px solid #c3cfdd;
   border-radius: var(--radius);
-  box-shadow: var(--shadow);
+  background: var(--surface-pure);
+  color: var(--ink);
+  font-size: var(--text-sm);
+  transition: border-color 160ms var(--ease);
+}
+.search-field input::placeholder { color: var(--ink-3); }
+.search-field input:focus { outline: none; border-color: var(--brand); }
+
+.filter-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 9px;
+  padding: 4px 16px 10px;
+  border-bottom: 1px solid var(--rule);
+  flex-shrink: 0;
+}
+.filter-tab {
+  appearance: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  padding: 4px 0;
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 140ms var(--ease), border-color 140ms var(--ease);
+}
+.filter-tab:hover { color: var(--ink); }
+.filter-tab.on {
+  color: var(--brand);
+  border-bottom-color: var(--brand);
+  font-weight: 600;
 }
 
-/* ---------- 左侧 Run 列表 ---------- */
-.side { position: sticky; top: 70px; }
-.side-head {
-  padding: 11px 13px; border-bottom: 1px solid var(--line);
-  display: flex; align-items: center; justify-content: space-between;
-}
-.side-title { font-size: 12.5px; font-weight: 650; color: var(--ink-2); }
-.count-pill {
-  font-size: 11px; color: var(--ink-3); background: var(--idle-bg);
-  padding: 1px 7px; border-radius: 10px; font-variant-numeric: tabular-nums;
+.index-list {
+  flex: 1;
+  overflow-y: auto;
+  min-height: 0;
 }
 
-.filters { display: flex; flex-wrap: wrap; gap: 5px; padding: 9px 13px; border-bottom: 1px solid var(--line); }
-.chip {
-  border: 1px solid var(--line-strong); background: var(--surface);
-  color: var(--ink-2); font-size: 11.5px; padding: 2px 9px;
-  border-radius: 11px; cursor: pointer; font-family: var(--font);
-  transition: all .12s;
+/* 目录分组标头（显式区隔基准示例与本地审计记录） */
+.list-group-head {
+  padding: 7px 16px;
+  background: #e3eaf2;
+  border-bottom: 1px solid var(--rule);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--ink-2);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
-.chip:hover { border-color: var(--ink-3); }
-.chip.on { background: var(--brand); border-color: var(--brand); color: #fff; }
+.sample-chip {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--warn);
+  background: var(--warn-wash);
+  border: 1px solid var(--warn-border);
+  padding: 0 5px;
+  border-radius: var(--radius);
+  line-height: 1.45;
+  flex-shrink: 0;
+}
 
-.run-list { max-height: calc(100vh - 210px); overflow-y: auto; }
-.run-item {
-  padding: 10px 13px; border-bottom: 1px solid var(--line);
-  cursor: pointer; border-left: 3px solid transparent;
-  transition: background .1s;
+.index-item {
+  width: 100%;
+  appearance: none;
+  border: none;
+  border-bottom: 1px solid var(--rule);
+  border-left: 3px solid transparent;
+  background: transparent;
+  text-align: left;
+  padding: 12px 16px 12px 13px;
+  display: block;
+  cursor: pointer;
+  font-family: var(--font-sans);
+  color: var(--ink);
+  transition: background-color 140ms var(--ease), border-color 140ms var(--ease);
 }
-.run-item:hover { background: var(--surface-alt); }
-.run-item.on { background: var(--brand-wash); border-left-color: var(--brand); }
-.run-top { display: flex; align-items: center; gap: 7px; margin-bottom: 3px; }
-.run-id { font-family: var(--mono); font-size: 11.5px; color: var(--ink-2); font-weight: 600; }
-.run-query {
-  font-size: 12.5px; color: var(--ink); line-height: 1.45;
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
-  overflow: hidden; word-break: break-word;
+.index-item:hover { background: var(--index-hover); }
+.index-item.on {
+  background: var(--surface-pure);
+  border-left-color: var(--brand);
 }
-.run-foot {
-  margin-top: 5px; display: flex; flex-wrap: wrap; gap: 9px;
-  font-size: 11px; color: var(--ink-3); font-variant-numeric: tabular-nums;
+.index-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 5px;
 }
-.run-foot span { display: inline-flex; align-items: center; gap: 3px; }
-
-/* ---------- 状态标签：颜色 + 符号，不靠颜色单独表意 ---------- */
-.tag {
-  display: inline-flex; align-items: center; gap: 4px;
-  font-size: 11px; font-weight: 600; line-height: 1.6;
-  padding: 1px 7px; border-radius: 10px; border: 1px solid;
+.index-code-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.index-code {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
-.tag .gl { font-size: 9px; }
-.tag.ok    { color: var(--ok-fg);   background: var(--ok-bg);   border-color: var(--ok-line); }
-.tag.run   { color: var(--run-fg);  background: var(--run-bg);  border-color: var(--run-line); }
-.tag.warn  { color: var(--warn-fg); background: var(--warn-bg); border-color: var(--warn-line); }
-.tag.err   { color: var(--err-fg);  background: var(--err-bg);  border-color: var(--err-line); }
-.tag.idle  { color: var(--idle-fg); background: var(--idle-bg); border-color: var(--idle-line); }
-
-/* ============================================================
-   详情区
-   ============================================================ */
-.detail { min-width: 0; }
-
-.run-head { padding: 15px 18px; border-bottom: 1px solid var(--line); }
-.run-head-top { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 7px; }
-.run-head h1 {
-  font-size: 15.5px; font-weight: 650; line-height: 1.45;
-  flex: 1; min-width: 0; word-break: break-word;
+.index-item.on .index-code { color: var(--brand); font-weight: 600; }
+.index-q {
+  font-size: var(--text-body);
+  line-height: 1.45;
+  color: var(--ink);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin-bottom: 6px;
 }
-.run-head-meta {
-  display: flex; flex-wrap: wrap; gap: 6px 16px;
-  font-size: 11.5px; color: var(--ink-3); font-variant-numeric: tabular-nums;
+.index-item.on .index-q { font-weight: 600; }
+.index-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
 }
-.run-head-meta b { color: var(--ink-2); font-weight: 600; }
-.mono { font-family: var(--mono); font-size: 11.5px; }
 
-/* ---------- KPI 条 ---------- */
-.kpi-row {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  border-bottom: 1px solid var(--line);
+/* ---------- 语义状态标签 ---------- */
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
-.kpi { padding: 12px 16px; border-right: 1px solid var(--line); }
-.kpi:last-child { border-right: none; }
-.kpi-label { font-size: 11.5px; color: var(--ink-3); margin-bottom: 2px; }
-.kpi-value {
-  font-size: 19px; font-weight: 650; line-height: 1.25;
-  font-variant-numeric: tabular-nums; letter-spacing: -.2px;
-}
-.kpi-value .unit { font-size: 12px; font-weight: 500; color: var(--ink-3); margin-left: 2px; }
-.kpi-note { font-size: 11px; color: var(--ink-3); margin-top: 1px; }
-.kpi.is-ok   .kpi-value { color: var(--ok-fg); }
-.kpi.is-warn .kpi-value { color: var(--warn-fg); }
-.kpi.is-err  .kpi-value { color: var(--err-fg); }
+.status-badge.ok   { background: var(--ok-wash); color: var(--ok); border-color: var(--ok-border); }
+.status-badge.run  { background: var(--brand-wash); color: var(--brand-ink); border-color: #b5cde8; }
+.status-badge.warn { background: var(--warn-wash); color: var(--warn); border-color: var(--warn-border); }
+.status-badge.err  { background: var(--err-wash); color: var(--err); border-color: var(--err-border); }
+.status-badge.idle { background: var(--muted-wash); color: var(--muted-tag); border-color: var(--muted-border); }
 
-/* ---------- 阶段流水线 ---------- */
-.stages { padding: 14px 18px; border-bottom: 1px solid var(--line); }
-.stages-head {
-  display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 10px;
+/* ---------- 右侧主档案区 ---------- */
+.doc-pane {
+  background: var(--surface);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
 }
-.stages-title { font-size: 12.5px; font-weight: 650; color: var(--ink-2); }
-.stages-hint { font-size: 11px; color: var(--ink-3); }
 
-.stage-track { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
-.stage {
-  flex: 1 1 0; min-width: 108px;
-  border: 1px solid var(--line); border-radius: 6px;
-  padding: 7px 9px 8px; background: var(--surface-alt);
+.doc-head {
+  background: var(--surface-pure);
+  padding: 20px 28px 16px;
+  border-bottom: 1px solid var(--rule);
+}
+.doc-head-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 10px;
+}
+.doc-head h1 {
+  font-family: var(--font-display);
+  font-variation-settings: "wdth" 95;
+  font-size: var(--text-h1);
+  font-weight: 700;
+  line-height: 1.28;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+  text-wrap: balance;
+  max-width: 58ch;
+}
+.doc-head-badges {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.doc-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  font-size: var(--text-sm);
+  color: var(--ink-3);
+}
+.doc-meta-row b { color: var(--ink); font-weight: 600; }
+
+/* 首屏 CLI 只读治理条（双库卡片页头直出，1440x900 首屏立即可见可复制） */
+.head-cli-strip {
+  margin-top: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px 9px 14px;
+  background: var(--code-bg);
+  color: var(--code-ink);
+  border-radius: var(--radius);
+}
+.head-cli-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+.head-cli-tag {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: #a9c7ea;
+  border: 1px solid #35547a;
+  padding: 1px 6px;
+  border-radius: var(--radius);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.head-cli-strip code {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  color: var(--code-ink);
+  overflow-x: auto;
+  white-space: nowrap;
+}
+
+/* ---------- 紧凑 6 项计量指标带 ---------- */
+.metric-strip {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  background: var(--surface-subtle);
+  border-bottom: 1px solid var(--rule);
+}
+.metric-cell {
+  padding: 13px 14px;
+  border-right: 1px solid var(--rule);
+  min-width: 0;
+}
+.metric-cell:first-child { padding-left: 28px; }
+.metric-cell:last-child { border-right: none; padding-right: 28px; }
+.metric-label {
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+  margin-bottom: 3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.metric-val {
+  font-family: var(--font-display);
+  font-variation-settings: "wdth" 92;
+  font-size: var(--text-kpi);
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 3px;
+}
+.metric-val .unit {
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--ink-3);
+  margin-left: 3px;
+}
+.metric-note {
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+  line-height: 1.35;
+}
+.metric-cell.is-ok .metric-val { color: var(--ok); }
+.metric-cell.is-warn .metric-val { color: var(--warn); }
+.metric-cell.is-err .metric-val { color: var(--err); }
+
+/* ---------- 标志性组件 1：连续流向 8 节点工序检核轨（含反馈回环与耗时占比） ---------- */
+.pipeline-band {
+  padding: 16px 28px 18px;
+  background: var(--surface-pure);
+  border-bottom: 1px solid var(--rule);
+}
+.band-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-bottom: 10px;
+}
+.band-head h2 {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.band-loops {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+}
+.loop-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--brand-ink);
+  background: var(--brand-wash);
+  border: 1px solid #c2d6ee;
+  padding: 1px 7px;
+  border-radius: var(--radius);
+}
+
+.pipeline-rail {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  border: 1px solid var(--rule);
+  background: var(--surface-pure);
+}
+.pipe-node {
   position: relative;
+  appearance: none;
+  border: none;
+  border-right: 1px solid var(--rule);
+  background: var(--surface-pure);
+  padding: 10px 10px 12px;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  font-family: var(--font-sans);
+  transition: background-color 150ms var(--ease);
 }
-.stage::before {
-  content: ""; position: absolute; left: 0; top: 0; bottom: 0;
-  width: 3px; border-radius: 6px 0 0 6px; background: var(--idle-line);
-}
-.stage.ok::before   { background: var(--ok-fg); }
-.stage.run::before  { background: var(--run-fg); }
-.stage.warn::before { background: var(--warn-fg); }
-.stage.err::before  { background: var(--err-fg); }
-.stage.idle::before { background: var(--idle-line); }
-.stage.idle { opacity: .62; }
+.pipe-node:not(:first-child) { padding-left: 16px; }
+.pipe-node:last-child { border-right: none; }
+.pipe-node:hover { background: #f2f7fd; }
+.pipe-node.run  { background: var(--brand-wash); }
+.pipe-node.err  { background: var(--err-wash); }
+.pipe-node.idle { background: var(--surface-subtle); }
 
-.stage-name { font-size: 11.5px; font-weight: 650; color: var(--ink); white-space: nowrap; }
-.stage-role { font-size: 10.5px; color: var(--ink-3); font-family: var(--mono); }
-.stage-foot {
-  margin-top: 5px; display: flex; align-items: center; justify-content: space-between; gap: 5px;
-  font-size: 10.5px; color: var(--ink-3); font-variant-numeric: tabular-nums;
+/* 节点间连续流向连接指示箭头 */
+.pipe-node:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  right: -5px;
+  top: 17px;
+  width: 8px;
+  height: 8px;
+  background: var(--surface-pure);
+  border-top: 1.5px solid #8ca2ba;
+  border-right: 1.5px solid #8ca2ba;
+  transform: rotate(45deg);
+  z-index: 2;
+  pointer-events: none;
 }
-.stage-foot .tag { flex: none; }
+.pipe-node.ok:not(:last-child)::after { border-color: var(--ok); }
+.pipe-node.err:not(:last-child)::after { border-color: var(--err); background: var(--err-wash); }
+.pipe-node.run:not(:last-child)::after { border-color: var(--brand); background: var(--brand-wash); }
 
-/* ---------- Tab ---------- */
-.tabs {
-  display: flex; gap: 2px; padding: 0 18px;
-  border-bottom: 1px solid var(--line);
+.pipe-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
 }
-.tab {
-  background: none; border: none; border-bottom: 2px solid transparent;
-  padding: 9px 12px; font-size: 12.5px; font-family: var(--font);
-  color: var(--ink-3); cursor: pointer; font-weight: 550;
-  transition: color .12s;
+.pipe-title-wrap {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
 }
-.tab:hover { color: var(--ink-2); }
-.tab.on { color: var(--ink); border-bottom-color: var(--brand); }
-.tab:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
-.tab .n {
-  font-size: 10.5px; color: var(--ink-3); background: var(--idle-bg);
-  padding: 0 5px; border-radius: 8px; margin-left: 4px; font-variant-numeric: tabular-nums;
+.pipe-idx {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+}
+.pipe-name {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.pipe-ico { display: inline-flex; align-items: center; flex-shrink: 0; }
+.pipe-node.ok .pipe-ico   { color: var(--ok); }
+.pipe-node.run .pipe-ico  { color: var(--brand); }
+.pipe-node.err .pipe-ico  { color: var(--err); }
+.pipe-node.idle .pipe-ico { color: var(--ink-3); }
+
+.pipe-role {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pipe-dur {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.pipe-cnt { color: var(--ink-3); }
+
+/* 底部耗时占比计量条 */
+.pipe-meter {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: var(--rule-soft);
+}
+.pipe-meter-fill {
+  display: block;
+  height: 100%;
+  background: var(--brand);
+}
+.pipe-node.ok .pipe-meter-fill  { background: var(--ok); }
+.pipe-node.err .pipe-meter-fill { background: var(--err); }
+.pipe-node.idle .pipe-meter-fill { background: transparent; }
+
+/* ---------- 标准页签栏 ---------- */
+.tabs-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 28px;
+  background: var(--surface-pure);
+  border-bottom: 1px solid var(--rule);
+  flex-wrap: wrap;
+}
+.tab-btn {
+  appearance: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  padding: 12px 14px 10px;
+  margin-bottom: -1px;
+  font-family: var(--font-sans);
+  font-size: var(--text-body);
+  font-weight: 500;
+  color: var(--ink-3);
+  cursor: pointer;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  transition: color 140ms var(--ease), border-color 140ms var(--ease);
+}
+.tab-btn:hover { color: var(--ink); }
+.tab-btn.on {
+  color: var(--brand);
+  border-bottom-color: var(--brand);
+  font-weight: 700;
+}
+.tab-count {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+  background: var(--surface-subtle);
+  padding: 1px 6px;
+  border-radius: var(--radius);
+}
+.tab-btn.on .tab-count {
+  background: var(--brand-wash);
+  color: var(--brand-ink);
 }
 
-.pane { display: none; padding: 16px 18px; }
-.pane.on { display: block; }
+/* ---------- 内容主容器与标题节律 ---------- */
+.pane-body {
+  padding: 22px 28px 36px;
+  flex: 1;
+}
+.sec-block { margin-top: 26px; }
+.sec-block:first-child { margin-top: 0; }
 
-/* ---------- 通用表格 ---------- */
-.table-wrap { border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.sec-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 0 0 11px;
+}
+.sec-head h2 {
+  font-size: var(--text-h2);
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.35;
+}
+.sec-sub {
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+}
+
+/* ---------- 标准 Web 控件 ---------- */
+.btn {
+  appearance: none;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid #bac8d8;
+  border-radius: var(--radius);
+  background: var(--surface-pure);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  transition: background-color 140ms var(--ease), border-color 140ms var(--ease), color 140ms var(--ease);
+}
+.btn:hover {
+  background: var(--surface-subtle);
+  border-color: var(--brand);
+  color: var(--brand);
+}
+.btn:active { background: var(--brand-wash); }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn-compact { height: 26px; padding: 0 9px; font-size: var(--text-xs); }
+
+.ctrl-input, .ctrl-select {
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid #bac8d8;
+  border-radius: var(--radius);
+  background: var(--surface-pure);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+}
+.ctrl-input:focus, .ctrl-select:focus { outline: none; border-color: var(--brand); }
+
+.cli-copy-btn {
+  appearance: none;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid #4c739e;
+  border-radius: var(--radius);
+  background: #234673;
+  color: #ffffff;
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color 140ms var(--ease), border-color 140ms var(--ease);
+}
+.cli-copy-btn:hover { background: #2d5991; border-color: var(--rail-indicator); }
+
+/* ---------- 三线工程规范表 ---------- */
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  background: var(--surface-pure);
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  border-top: 2px solid var(--rule-strong);
+  border-bottom: 2px solid var(--rule-strong);
+}
 thead th {
-  text-align: left; font-weight: 600; font-size: 11.5px; color: var(--ink-2);
-  background: var(--surface-alt); padding: 8px 11px;
-  border-bottom: 1px solid var(--line); white-space: nowrap;
+  text-align: left;
+  font-weight: 600;
+  font-size: var(--text-sm);
+  color: var(--ink);
+  background: var(--surface-subtle);
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--rule-strong);
+  white-space: nowrap;
 }
 tbody td {
-  padding: 8px 11px; border-bottom: 1px solid var(--line);
-  vertical-align: top; word-break: break-word;
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--rule-soft);
+  vertical-align: top;
+  color: var(--ink);
+  line-height: 1.5;
+  word-break: break-word;
 }
 tbody tr:last-child td { border-bottom: none; }
-tbody tr:hover { background: var(--surface-alt); }
+tbody tr:hover { background: #f6f9fc; }
+tbody tr.row-bad, tbody tr.row-bad:hover { background: var(--err-wash); }
 td.narrow, th.narrow { white-space: nowrap; width: 1%; }
-tbody tr.row-bad, tbody tr.row-bad:hover { background: var(--err-bg); }
-.nodedot {
-  width: 7px; height: 7px; border-radius: 50%;
-  display: inline-block; margin-right: 6px; vertical-align: -1px;
+.snippet-cell { max-width: 66ch; text-wrap: pretty; }
+.node-swatch {
+  width: 8px; height: 8px;
+  display: inline-block; margin-right: 7px; vertical-align: 0; border-radius: 1px;
 }
-.failmark { color: var(--err-fg); font-weight: 700; margin-right: 4px; }
-.errtxt { color: var(--err-fg); font-size: 11.5px; }
+.err-inline { color: var(--err); font-weight: 600; }
 
-/* ---------- DAG ---------- */
-.dag-scroll { overflow: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--surface-alt); }
-.dag-scroll svg { display: block; }
+/* ---------- DAG 工程结构框图 ---------- */
+.dag-canvas {
+  overflow-x: auto;
+  border: 1px solid var(--rule);
+  background-color: var(--surface-pure);
+  background-image: radial-gradient(#d3dce7 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+.dag-canvas svg { display: block; max-width: 100%; height: auto; }
 .dag-node { cursor: pointer; }
-.dag-node rect.body { fill: var(--surface); stroke: var(--line-strong); stroke-width: 1; }
-.dag-node.on rect.body { stroke: var(--brand); stroke-width: 2; }
-.dag-node:hover rect.body { stroke: var(--brand); }
-.dag-node text { font-family: var(--font); fill: var(--ink); }
-.dag-node .n-id { font-size: 11.5px; font-weight: 650; font-family: var(--mono); }
-.dag-node .n-type { font-size: 10px; fill: var(--ink-3); }
-.dag-node .n-meta { font-size: 10px; fill: var(--ink-3); font-variant-numeric: tabular-nums; }
-.dag-edge { fill: none; stroke: var(--line-strong); stroke-width: 1.5; }
-.dag-edge.on { stroke: var(--brand); stroke-width: 2; }
+.dag-node rect.node-box { fill: var(--surface-pure); stroke: #8ba0b8; stroke-width: 1.3; }
+.dag-node.is-ok rect.node-box   { stroke: var(--ok); }
+.dag-node.is-run rect.node-box  { stroke: var(--brand); fill: #f4f8fd; }
+.dag-node.is-err rect.node-box  { stroke: var(--err); fill: #fef6f2; }
+.dag-node.is-warn rect.node-box { stroke: var(--warn); fill: #fefaf0; }
+.dag-node.on rect.node-box { stroke: var(--brand); stroke-width: 2.2; }
+.dag-node:hover rect.node-box { stroke: var(--brand); }
+.dag-node text { font-family: var(--font-sans); fill: var(--ink); }
+.dag-node .n-id { font-family: var(--font-mono); font-size: 13px; font-weight: 700; }
+.dag-node .n-type { font-size: 12px; fill: var(--ink-3); }
+.dag-node .n-meta { font-size: 12px; fill: var(--ink-2); font-variant-numeric: tabular-nums; }
+.dag-edge { fill: none; stroke: #8aa0b8; stroke-width: 1.5; }
 
-.dag-detail { margin-top: 12px; }
-.dag-detail-inner { padding: 13px 15px; }
-.dd-head { display: flex; align-items: center; gap: 9px; margin-bottom: 10px; }
-.dd-head h3 { font-size: 13px; font-weight: 650; }
-.dd-grid {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 10px 16px; padding: 10px 13px;
-  background: var(--surface-alt); border: 1px solid var(--line); border-radius: 6px;
-  font-size: 12px; margin-bottom: 10px;
+.dag-inspector {
+  margin-top: 18px;
+  padding: 16px 20px;
+  background: var(--surface-pure);
+  border: 1px solid var(--rule);
+  border-top: 2px solid var(--rule-strong);
 }
-.dd-grid dt { color: var(--ink-3); font-size: 11px; margin-bottom: 1px; }
-.dd-grid dd { color: var(--ink); font-weight: 550; word-break: break-word; }
-.dd-sum { font-size: 12.5px; color: var(--ink-2); line-height: 1.6; }
+.dag-insp-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.dag-insp-head h3 { font-size: var(--text-lead); font-weight: 700; font-family: var(--font-mono); }
+.kv-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px 18px;
+  padding: 12px 0;
+  border-top: 1px solid var(--rule-soft);
+  border-bottom: 1px solid var(--rule-soft);
+  margin-bottom: 12px;
+}
+.kv-grid dt { font-size: var(--text-xs); color: var(--ink-3); margin-bottom: 2px; }
+.kv-grid dd { font-size: var(--text-sm); font-weight: 600; color: var(--ink); word-break: break-word; }
+
+.task-ev-row {
+  display: grid;
+  grid-template-columns: 76px 146px minmax(0, 1fr);
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--rule-soft);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+.task-ev-row:last-child { border-bottom: none; }
 
 /* ---------- 瀑布时间线 ---------- */
-.section-label {
-  font-size: 12px; font-weight: 650; color: var(--ink-2);
-  margin: 0 0 9px; display: flex; align-items: baseline; gap: 8px;
-}
-.section-label small { font-weight: 400; color: var(--ink-3); font-size: 11px; }
-
 .node-bars { margin-bottom: 22px; }
-.nbar { display: grid; grid-template-columns: 92px 1fr 62px; gap: 10px; align-items: center; margin-bottom: 5px; }
-.nbar-name { font-size: 11.5px; color: var(--ink-2); font-family: var(--mono); text-align: right; }
-.nbar-track { background: var(--idle-bg); border-radius: 3px; height: 15px; overflow: hidden; display: block; }
-.nbar-fill { display: block; height: 100%; border-radius: 3px; min-width: 2px; }
-.nbar-val { font-size: 11px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.nbar {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr) 76px;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 9px;
+}
+.nbar-name { font-family: var(--font-mono); font-size: var(--text-sm); color: var(--ink-2); text-align: right; }
+.nbar-track { background: var(--surface-subtle); height: 14px; display: block; border: 1px solid var(--rule-soft); }
+.nbar-fill { display: block; height: 100%; min-width: 3px; }
+.nbar-val { font-family: var(--font-mono); font-size: var(--text-sm); color: var(--ink-3); font-variant-numeric: tabular-nums; }
 
-.waterfall { border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.waterfall {
+  background: var(--surface-pure);
+  border-top: 2px solid var(--rule-strong);
+  border-bottom: 2px solid var(--rule-strong);
+}
+.wf-axis {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+  padding: 8px 12px;
+  background: var(--surface-subtle);
+  border-bottom: 1px solid var(--rule-strong);
+}
 .wf-row {
-  display: grid; grid-template-columns: 66px 84px 1fr;
-  gap: 10px; align-items: center;
-  padding: 3px 11px; border-bottom: 1px solid var(--line);
-  font-size: 11.5px;
+  display: grid;
+  grid-template-columns: 80px 98px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--rule-soft);
+  font-size: var(--text-sm);
 }
 .wf-row:last-child { border-bottom: none; }
-.wf-row:hover { background: var(--surface-alt); }
-.wf-t { font-family: var(--mono); font-size: 10.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
-.wf-node { font-size: 11px; font-family: var(--mono); color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; }
-.wf-track { position: relative; height: 14px; }
-.wf-bar { position: absolute; top: 4px; height: 6px; border-radius: 3px; min-width: 2px; }
-.wf-tick { position: absolute; top: 3px; width: 2px; height: 8px; background: var(--line-strong); border-radius: 1px; }
-.wf-label {
-  position: absolute; top: 0; font-size: 10.5px; line-height: 14px;
-  color: var(--ink-2); white-space: nowrap;
-}
-.wf-label b { color: var(--ink-3); font-weight: 400; font-family: var(--mono); }
-.wf-axis { display: flex; justify-content: space-between; font-size: 10px; color: var(--ink-3); padding: 4px 11px; background: var(--surface-alt); border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.wf-row:hover { background: #f6f9fc; }
+.wf-row.is-err { background: var(--err-wash); }
+.wf-t { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--ink-3); }
+.wf-node { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; }
+.wf-track { position: relative; height: 20px; }
+.wf-bar { position: absolute; top: 7px; height: 6px; min-width: 3px; }
+.wf-tick { position: absolute; top: 5px; width: 2px; height: 10px; }
+.wf-label { position: absolute; top: 0; font-size: var(--text-xs); line-height: 20px; color: var(--ink-2); white-space: nowrap; }
+.wf-label b { color: var(--ink-3); font-weight: 500; font-family: var(--font-mono); }
 
-/* ---------- 检索迭代 ---------- */
-.hops { display: flex; flex-direction: column; gap: 0; }
-.hop { display: grid; grid-template-columns: 26px 1fr; gap: 12px; }
+.legend-row { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 14px; font-size: var(--text-xs); color: var(--ink-3); }
+.legend-row span { display: inline-flex; align-items: center; gap: 6px; }
+.legend-row i { width: 9px; height: 9px; display: inline-block; }
+
+/* ---------- 多跳检索迭代 ---------- */
+.hop-list { display: flex; flex-direction: column; gap: 18px; }
+.hop-item { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 14px; }
 .hop-rail { display: flex; flex-direction: column; align-items: center; }
-.hop-dot {
-  width: 22px; height: 22px; border-radius: 50%; flex: none;
-  display: flex; align-items: center; justify-content: center;
-  font-size: 10.5px; font-weight: 700; font-variant-numeric: tabular-nums;
-  border: 1px solid;
+.hop-num {
+  width: 28px; height: 28px;
+  display: grid; place-items: center;
+  border: 1.5px solid var(--brand);
+  background: var(--surface-pure);
+  color: var(--brand);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  border-radius: var(--radius);
 }
-.hop-dot.ok   { background: var(--ok-bg);   color: var(--ok-fg);   border-color: var(--ok-line); }
-.hop-dot.run  { background: var(--run-bg);  color: var(--run-fg);  border-color: var(--run-line); }
-.hop-dot.warn { background: var(--warn-bg); color: var(--warn-fg); border-color: var(--warn-line); }
-.hop-line { flex: 1; width: 1px; background: var(--line); margin: 3px 0; min-height: 12px; }
-.hop-body { padding-bottom: 16px; min-width: 0; }
-.hop-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 5px; }
-.hop-title strong { font-size: 12.5px; font-weight: 650; }
-.hop-grid { display: grid; gap: 4px; font-size: 12px; }
-.hop-field { display: grid; grid-template-columns: 78px 1fr; gap: 8px; }
-.hop-field dt { color: var(--ink-3); font-size: 11.5px; }
-.hop-field dd { color: var(--ink-2); word-break: break-word; }
-.hop-field dd code {
-  font-family: var(--mono); font-size: 11.5px; background: var(--surface-alt);
-  border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px;
+.hop-num.ok { border-color: var(--ok); color: var(--ok); background: var(--ok-wash); }
+.hop-line { flex: 1; width: 1px; background: var(--rule); margin-top: 6px; min-height: 16px; }
+.hop-body { padding-bottom: 6px; border-bottom: 1px solid var(--rule-soft); }
+.hop-item:last-child .hop-body { border-bottom: none; }
+.hop-title { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.hop-title h3 { font-size: var(--text-lead); font-weight: 700; }
+.hop-dl { display: grid; gap: 6px; max-width: 68ch; }
+.hop-row { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 10px; font-size: var(--text-body); }
+.hop-row dt { color: var(--ink-3); font-size: var(--text-sm); }
+.hop-row dd { color: var(--ink); text-wrap: pretty; }
+.hop-row code {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  background: var(--surface-subtle);
+  padding: 1px 6px;
+  border: 1px solid var(--rule-soft);
 }
 
-/* ---------- 空 / 加载 / 错误 ---------- */
-.state { padding: 44px 20px; text-align: center; color: var(--ink-3); font-size: 12.5px; }
-.state .big { font-size: 13px; color: var(--ink-2); margin-bottom: 4px; font-weight: 550; }
-.skeleton { padding: 28px 18px; }
-.sk-line { height: 11px; border-radius: 4px; background: var(--idle-bg); margin-bottom: 9px; }
-.sk-line:nth-child(1) { width: 42%; height: 15px; }
-.sk-line:nth-child(3) { width: 72%; }
-.sk-line:nth-child(4) { width: 58%; }
+/* ---------- 标志性组件 2：双时态版本替代链 ---------- */
+.version-chain {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  padding: 12px 16px;
+  background: var(--surface-pure);
+  border: 1px solid var(--rule);
+  border-top: 2px solid var(--ok);
+  margin-bottom: 20px;
+}
+.vc-label {
+  font-size: var(--text-xs);
+  font-weight: 700;
+  color: var(--ink-2);
+  padding-right: 6px;
+  border-right: 1px solid var(--rule);
+  white-space: nowrap;
+}
+.vc-node {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--surface-subtle);
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+.vc-node.is-old { text-decoration: line-through; color: var(--ink-3); }
+.vc-node.is-current {
+  border-color: var(--ok-border);
+  background: var(--ok-wash);
+  color: var(--ok);
+  font-weight: 600;
+}
+.vc-link {
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.vc-arrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+  font-family: var(--font-mono);
+}
 
-.legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 11px; color: var(--ink-3); margin-top: 10px; }
-.legend i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; margin-right: 4px; vertical-align: -1px; }
+/* ---------- 双库原子结论 ---------- */
+.conclusion-box {
+  padding: 14px 18px;
+  background: var(--surface-pure);
+  border: 1px solid var(--rule);
+  border-top: 2px solid var(--brand);
+}
+.conclusion-text {
+  font-size: var(--text-lead);
+  line-height: 1.66;
+  color: var(--ink);
+  max-width: 74ch;
+  text-wrap: pretty;
+}
+.tag-line {
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid var(--rule-soft);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+}
+.domain-chip {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--brand-ink);
+  background: var(--brand-wash);
+  padding: 2px 7px;
+  border-radius: var(--radius);
+}
 
-@media (max-width: 1100px) {
-  .layout { grid-template-columns: 1fr; }
-  .side { position: static; }
-  .run-list { max-height: 300px; }
+/* ---------- 标志性组件 3：精密工程工况边界标尺（含标尺齿、硬限位界桩与 authored 展标动效） ---------- */
+@keyframes gaugeReveal {
+  from { clip-path: inset(0 100% 0 0); }
+  to   { clip-path: inset(0 0 0 0); }
+}
+@keyframes filterFocus {
+  from { background-color: var(--brand-wash); }
+  to   { background-color: transparent; }
+}
+
+.gauge-wrap {
+  min-width: 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.gauge-scale {
+  position: relative;
+  height: 18px;
+  background: #e9eff6;
+  border: 1px solid #b9c9dc;
+}
+.gauge-ticks {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: space-between;
+  padding: 0 2px;
+  pointer-events: none;
+}
+.gauge-ticks i {
+  width: 1px;
+  height: 5px;
+  background: #9fb2c8;
+  display: block;
+}
+.gauge-ticks i:nth-child(odd) { height: 7px; background: #7f97b2; }
+.gauge-safe {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  background: var(--brand);
+  border-left: 2px solid #0e2747;
+  border-right: 2px solid #0e2747;
+  animation: gaugeReveal 260ms var(--ease) both;
+}
+.gauge-safe.is-point {
+  width: 8px;
+  background: var(--err);
+  border-left-color: #7c2d0d;
+  border-right-color: #7c2d0d;
+}
+.gauge-labels {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.gauge-labels strong { color: var(--brand-ink); font-weight: 700; }
+.std-code-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  color: var(--ok);
+  background: var(--ok-wash);
+  border: 1px solid var(--ok-border);
+  padding: 3px 9px;
+  border-radius: var(--radius);
+}
+
+/* ---------- 1-hop 邻接索引 ---------- */
+.adj-list { border-top: 1px solid var(--rule); background: var(--surface-pure); }
+.adj-row {
+  width: 100%;
+  appearance: none;
+  border: none;
+  border-bottom: 1px solid var(--rule);
+  background: transparent;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  text-align: left;
+  cursor: pointer;
+  font-family: var(--font-sans);
+  color: var(--ink);
+  transition: background-color 140ms var(--ease);
+}
+.adj-row:hover { background: #f2f6fb; }
+.adj-title { font-size: var(--text-body); display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.adj-meta { display: flex; align-items: center; gap: 10px; flex-shrink: 0; font-size: var(--text-xs); color: var(--ink-3); }
+
+/* ---------- 事件流工具条 ---------- */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding: 6px 0;
+}
+.toolbar.is-focused { animation: filterFocus 320ms var(--ease); }
+.toolbar-count { margin-left: auto; font-family: var(--font-mono); font-size: var(--text-xs); color: var(--ink-3); }
+
+/* ---------- 空态与骨架态 ---------- */
+.empty-box { padding: 44px 24px; text-align: center; color: var(--ink-3); }
+.empty-title { font-size: var(--text-h2); font-weight: 700; color: var(--ink); margin-bottom: 6px; }
+.empty-desc { font-size: var(--text-body); margin-bottom: 14px; }
+.skeleton { padding: 28px; }
+.sk-bar { height: 14px; background: var(--surface-subtle); margin-bottom: 12px; }
+.sk-bar.lg { width: 48%; height: 24px; }
+.sk-bar.md { width: 72%; }
+.sk-bar.sm { width: 38%; }
+
+/* ============================================================
+   响应式断点
+   ============================================================ */
+@media (max-width: 1280px) {
+  .pipeline-rail { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .pipe-node:nth-child(4n) { border-right: none; }
+  .pipe-node:nth-child(4n+1) { padding-left: 10px; }
+  .pipe-node:nth-child(-n+4) { border-bottom: 1px solid var(--rule); }
+  .pipe-node:nth-child(4)::after { display: none; }
+  .metric-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .metric-cell { border-bottom: 1px solid var(--rule); }
+  .metric-cell:nth-child(3n) { border-right: none; }
+  .metric-cell:nth-child(3n+1) { padding-left: 28px; }
+}
+
+@media (max-width: 1024px) {
+  .split-layout { grid-template-columns: 1fr; }
+  .doc-pane { order: 1; }
+  .index-col {
+    order: 2;
+    border-right: none;
+    border-top: 2px solid var(--rule-strong);
+  }
+  .index-sticky { position: static; height: auto; overflow: visible; }
+  .index-list { max-height: 360px; }
+}
+
+@media (max-width: 820px) {
+  .app-shell { grid-template-columns: 1fr; }
+  .rail {
+    position: sticky;
+    top: 0;
+    border-right: none;
+    border-bottom: 1px solid var(--rail-border);
+  }
+  .rail-inner {
+    position: static;
+    height: auto;
+    flex-direction: row;
+    align-items: center;
+    padding: 0 12px;
+  }
+  .rail-brand {
+    flex-direction: row;
+    border-bottom: none;
+    padding: 8px 10px 8px 0;
+    gap: 7px;
+  }
+  .rail-mark { width: 26px; height: 26px; }
+  .rail-nav { flex-direction: row; padding: 0; gap: 2px; }
+  .rail-btn { flex-direction: row; padding: 12px 10px; gap: 5px; }
+  .rail-btn.on::before { left: 0; right: 0; top: auto; bottom: 0; width: auto; height: 3px; }
+  .rail-foot { margin-top: 0; margin-left: auto; border-top: none; padding: 6px 0; flex-direction: row; }
+  .rail-sync-btn { width: auto; flex-direction: row; padding: 6px 9px; }
+  .rail-ro-tag { display: none; }
+
+  .subbar {
+    flex-wrap: wrap;
+    padding: 8px 14px;
+    gap: 6px 10px;
+    min-height: 0;
+  }
+  .subbar-en, #stamp { display: none; }
+  .subbar-title { font-size: var(--text-sm); overflow: hidden; text-overflow: ellipsis; }
+
+  .doc-head, .pipeline-band, .tabs-bar, .pane-body { padding-left: 14px; padding-right: 14px; }
+  .doc-head { padding-top: 14px; padding-bottom: 12px; }
+  .doc-head-top { flex-direction: column; gap: 8px; }
+  .doc-head h1 { font-size: 20px; max-width: none; }
+  .doc-meta-row { gap: 4px 12px; font-size: var(--text-xs); }
+  .head-cli-strip { flex-direction: column; align-items: stretch; }
+  .head-cli-left { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .head-cli-strip code { white-space: normal; word-break: break-all; }
+
+  /* 移动端严格 2 列指标带，彻底杜绝副注被省略号截断 */
+  .metric-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .metric-cell, .metric-cell:first-child, .metric-cell:nth-child(3n+1) {
+    padding: 10px 14px;
+    border-right: 1px solid var(--rule);
+    border-bottom: 1px solid var(--rule);
+  }
+  .metric-cell:nth-child(2n) { border-right: none; }
+  .metric-val { font-size: 19px; }
+
+  .pipeline-band { padding-top: 12px; padding-bottom: 14px; }
+  .band-loops { display: none; }
+  .pipeline-rail { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .pipe-node, .pipe-node:not(:first-child) { padding: 8px 7px 10px; }
+  .pipe-role, .pipe-idx { display: none; }
+  .pipe-node:not(:last-child)::after { display: none; }
+
+  .tabs-bar { padding-top: 4px; padding-bottom: 4px; gap: 2px 6px; }
+  .tab-btn { padding: 8px 8px; font-size: var(--text-sm); }
+
+  .wf-row { grid-template-columns: 70px 76px minmax(0, 1fr); }
+  .task-ev-row { grid-template-columns: 68px minmax(0, 1fr); gap: 4px 10px; }
+  .task-ev-row > span:last-child { grid-column: 1 / -1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }
 </style>
 </head>
 <body>
 
-<header class="topbar">
-  <div class="brand">
-    <span class="brand-mark">C</span>
-    <span>ClawAgent 可观测看板</span>
-    <span class="brand-sub">多智能体调研全链路追踪</span>
-  </div>
-  <div class="topbar-spacer"></div>
-  <div class="search-wrap">
-    <span class="icon">⌕</span>
-    <input id="q" type="search" placeholder="搜索 Run ID 或调研主题" autocomplete="off">
-  </div>
-  <select class="btn" id="status-filter" aria-label="按状态过滤">
-    <option value="">全部状态</option>
-    <option value="SUCCESS">成功</option>
-    <option value="RUNNING">运行中</option>
-    <option value="FAILED">失败</option>
-  </select>
-  <button class="btn" id="btn-refresh" type="button">重新载入</button>
-  <span class="stamp" id="stamp"></span>
-</header>
+<div class="app-shell">
+  <!-- 左侧全高贯通深普鲁士工程蓝主导航导轨 -->
+  <aside class="rail" aria-label="主工作区导航">
+    <div class="rail-inner">
+      <div class="rail-brand">
+        <div class="rail-mark" aria-hidden="true">
+          <svg class="ico-lg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square">
+            <path d="M4 4h12v12H4z"/>
+            <path d="M4 10h12M10 4v12"/>
+          </svg>
+        </div>
+        <span class="rail-name">智研枢</span>
+      </div>
 
-<main class="layout">
-  <!-- 左：Run 列表 -->
-  <section class="card side">
-    <div class="side-head">
-      <span class="side-title">运行会话</span>
-      <span class="count-pill" id="run-count">—</span>
+      <nav class="rail-nav" role="tablist" aria-label="工作区切换">
+        <button type="button" class="rail-btn on" data-view="runs" role="tab" aria-selected="true">
+          <svg class="ico ico-lg" viewBox="0 0 20 20" aria-hidden="true">
+            <circle cx="4" cy="10" r="2"/>
+            <circle cx="10" cy="5" r="2"/>
+            <circle cx="10" cy="15" r="2"/>
+            <circle cx="16" cy="10" r="2"/>
+            <path d="M5.7 8.8L8.4 6.2M5.7 11.2l2.7 2.6M11.6 6.2l2.7 2.6M11.6 13.8l2.7-2.6"/>
+          </svg>
+          <span>调研追踪</span>
+        </button>
+        <button type="button" class="rail-btn" data-view="dualkb" role="tab" aria-selected="false">
+          <svg class="ico ico-lg" viewBox="0 0 20 20" aria-hidden="true">
+            <rect x="3" y="3" width="14" height="5" rx="0.5"/>
+            <rect x="3" y="12" width="14" height="5" rx="0.5"/>
+            <path d="M10 8v4"/>
+          </svg>
+          <span>双库治理</span>
+        </button>
+      </nav>
+
+      <div class="rail-foot">
+        <button type="button" class="rail-sync-btn" id="btn-refresh" title="重新索引本地审计日志与双库元数据">
+          <svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M16 10a6 6 0 1 1-1.7-4.2"/>
+            <path d="M16 4v3.8h-3.8"/>
+          </svg>
+          <span>同步</span>
+        </button>
+        <div class="rail-ro-tag" title="只读本地观测面板">READ<br>ONLY</div>
+      </div>
     </div>
-    <div class="filters" id="quick-filters"></div>
-    <div class="run-list" id="run-list"></div>
-  </section>
+  </aside>
 
-  <!-- 右：详情 -->
-  <section class="card detail" id="detail"></section>
-</main>
+  <div class="app-main">
+    <!-- 工作区 1：多智能体调研追踪 -->
+    <div class="workspace on" id="ws-runs">
+      <header class="subbar">
+        <div class="subbar-left">
+          <span class="subbar-title">多智能体协同调研追踪</span>
+          <span class="subbar-en">KnowBase-Agent / Audit Trace</span>
+        </div>
+        <div class="subbar-right">
+          <span class="mode-pill" id="runs-mode-pill">本地实时</span>
+          <span class="mono" id="stamp">—</span>
+        </div>
+      </header>
+
+      <div class="split-layout">
+        <aside class="index-col" aria-label="调研会话目录">
+          <div class="index-sticky">
+            <div class="index-head">
+              <span class="index-title">调研会话索引</span>
+              <span class="index-count" id="run-count">—</span>
+            </div>
+            <div class="search-box">
+              <label class="search-field" for="q-runs">
+                <span class="sr-only">搜索调研会话</span>
+                <svg class="ico ico-sm" viewBox="0 0 16 16" aria-hidden="true">
+                  <circle cx="7" cy="7" r="4.5"/>
+                  <path d="M10.5 10.5L14 14"/>
+                </svg>
+                <input id="q-runs" type="search" placeholder="筛选 Run ID 或研究主题" autocomplete="off">
+              </label>
+            </div>
+            <div class="filter-strip" id="quick-filters" role="group" aria-label="会话状态筛选"></div>
+            <div class="index-list" id="run-list"></div>
+          </div>
+        </aside>
+
+        <main class="doc-pane" id="detail"></main>
+      </div>
+    </div>
+
+    <!-- 工作区 2：冷热双库知识治理（与工作区 1 保持严格三段贯通结构） -->
+    <div class="workspace" id="ws-dualkb">
+      <header class="subbar">
+        <div class="subbar-left">
+          <span class="subbar-title">冷热双库知识治理台</span>
+          <span class="subbar-en">Golden KB (RO) / Staging KB (RW)</span>
+        </div>
+        <div class="subbar-right">
+          <span class="mode-pill" id="kb-mode-pill">SQLite 索引</span>
+        </div>
+      </header>
+
+      <div class="split-layout">
+        <aside class="index-col" aria-label="原子知识卡片目录">
+          <div class="index-sticky">
+            <div class="index-head">
+              <span class="index-title">原子知识卡片目录</span>
+              <span class="index-count" id="kb-count">—</span>
+            </div>
+            <div class="search-box">
+              <label class="search-field" for="q-kb">
+                <span class="sr-only">搜索知识卡片</span>
+                <svg class="ico ico-sm" viewBox="0 0 16 16" aria-hidden="true">
+                  <circle cx="7" cy="7" r="4.5"/>
+                  <path d="M10.5 10.5L14 14"/>
+                </svg>
+                <input id="q-kb" type="search" placeholder="筛选卡片 ID、工况或标准号" autocomplete="off">
+              </label>
+            </div>
+            <div class="filter-strip" id="kb-filters" role="group" aria-label="卡片状态筛选"></div>
+            <div class="index-list" id="kb-list"></div>
+          </div>
+        </aside>
+
+        <main class="doc-pane">
+          <section id="kb-kpis" aria-label="双库总体指标"></section>
+          <div id="kb-detail"></div>
+        </main>
+      </div>
+    </div>
+  </div>
+</div>
 
 <script>
 "use strict";
 
 /* ============================================================
-   0. 状态语义表
-   每个状态 = 一个色调 + 一个符号。符号保证色觉障碍下仍可读。
+   0. 线性 SVG 图标与语义状态映射
    ============================================================ */
-const STATUS = {
-  SUCCESS:   { cls: "ok",   gl: "●", label: "成功" },
-  COMPLETED: { cls: "ok",   gl: "●", label: "完成" },
-  RUNNING:   { cls: "run",  gl: "◐", label: "运行中" },
-  REOPENED:  { cls: "warn", gl: "◑", label: "已重开" },
-  FAILED:    { cls: "err",  gl: "✕", label: "失败" },
-  PENDING:   { cls: "idle", gl: "○", label: "待执行" },
-  SKIPPED:   { cls: "idle", gl: "○", label: "已跳过" },
-  VERIFIED:  { cls: "ok",   gl: "●", label: "已核验" },
-  PARTIALLY_SUPPORTED: { cls: "warn", gl: "◑", label: "部分支撑" },
-  UNSUPPORTED:  { cls: "err",  gl: "✕", label: "无支撑" },
-  CONTRADICTED: { cls: "err",  gl: "✕", label: "存在冲突" },
-  SUPPORTED:    { cls: "ok",   gl: "●", label: "有支撑" },
-  UNKNOWN:      { cls: "idle", gl: "○", label: "未知" },
+const ICONS = {
+  ok: '<svg class="ico ico-sm" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M5.4 8.2l1.8 1.8 3.6-3.8"/></svg>',
+  run: '<svg class="ico ico-sm" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 4.8V8l2.4 1.6"/></svg>',
+  warn: '<svg class="ico ico-sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.4L14 13H2L8 2.4z"/><path d="M8 6.4v3M8 11.2h.01"/></svg>',
+  err: '<svg class="ico ico-sm" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M5.8 5.8l4.4 4.4M10.2 5.8l-4.4 4.4"/></svg>',
+  idle: '<svg class="ico ico-sm" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M5.5 8h5"/></svg>',
+  copy: '<svg class="ico ico-sm" viewBox="0 0 16 16" aria-hidden="true"><rect x="5" y="5" width="8.5" height="8.5" rx="0.5"/><path d="M3 11V3h8"/></svg>',
+  arrow: '<svg class="ico ico-sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9.5 4.5L13 8l-3.5 3.5"/></svg>',
+  loop: '<svg class="ico ico-sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6.5h9.5l-2-2M13 9.5H3.5l2 2"/></svg>',
+  link: '<svg class="ico ico-sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 9.5l3-3M5 11l-1.5 1.5a2.1 2.1 0 0 1-3-3L2 8m9-3l1.5-1.5a2.1 2.1 0 0 1 3 3L14 8"/></svg>',
+  std: '<svg class="ico ico-sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 2.5h9v11h-9zM6 6h4M6 9h4"/></svg>',
 };
+
+const STATUS = {
+  SUCCESS:             { cls: "ok",   label: "已完成" },
+  COMPLETED:           { cls: "ok",   label: "已闭环" },
+  RUNNING:             { cls: "run",  label: "运行中" },
+  REOPENED:            { cls: "warn", label: "已重开" },
+  FAILED:              { cls: "err",  label: "已熔断失败" },
+  PENDING:             { cls: "idle", label: "待执行" },
+  SKIPPED:             { cls: "idle", label: "已跳过" },
+  VERIFIED:            { cls: "ok",   label: "已核验" },
+  PARTIALLY_SUPPORTED: { cls: "warn", label: "部分支撑" },
+  UNSUPPORTED:         { cls: "err",  label: "无支撑" },
+  CONTRADICTED:        { cls: "err",  label: "存在冲突" },
+  SUPPORTED:           { cls: "ok",   label: "有支撑" },
+  STAGING:             { cls: "run",  label: "动态池" },
+  PROMOTED:            { cls: "ok",   label: "已晋升黄金" },
+  CONFLICT_PENDING:    { cls: "err",  label: "冲突熔断" },
+  SUPERSEDED:          { cls: "idle", label: "已被替代" },
+  EXPIRED:             { cls: "idle", label: "已过期" },
+  DISCARDED:           { cls: "idle", label: "已废弃" },
+  UNKNOWN:             { cls: "idle", label: "未知" },
+};
+
 function st(s) { return STATUS[String(s || "").toUpperCase()] || STATUS.UNKNOWN; }
-function tagHtml(s) {
+function badgeHtml(s) {
   const t = st(s);
-  return '<span class="tag ' + t.cls + '"><span class="gl">' + t.gl + "</span>" + esc(s || "UNKNOWN") + "</span>";
+  return '<span class="status-badge ' + t.cls + '">' + (ICONS[t.cls] || ICONS.idle) + esc(t.label) + "</span>";
 }
 
-/* 节点分类色：仅用于时间线/瀑布的细条与图例，不参与状态表达 */
 const NODE_COLORS = {
-  planner: "#8b7cf6", scheduler: "#60a5fa", researcher: "#34d399",
-  aggregator: "#fbbf24", review: "#fb923c", repair: "#f87171",
-  judge: "#f472b6", compiler: "#94a3b8",
+  planner: "#1b467a", scheduler: "#2d6a9f", researcher: "#16653e",
+  aggregator: "#8a5600", review: "#9c4d1a", repair: "#b84a1b",
+  judge: "#544878", compiler: "#526478",
 };
-const FALLBACK_COLORS = ["#a5b4fc", "#7dd3fc", "#6ee7b7", "#fcd34d", "#fdba74", "#fca5a5", "#f9a8d4", "#cbd5e1"];
+const FALLBACK_COLORS = ["#2b578a", "#2f748f", "#247052", "#8e6519", "#a1542c", "#635687", "#5e7083"];
 function nodeColor(n) {
   const k = String(n || "").toLowerCase();
   if (NODE_COLORS[k]) return NODE_COLORS[k];
@@ -488,33 +1714,33 @@ function nodeColor(n) {
   return FALLBACK_COLORS[h % FALLBACK_COLORS.length];
 }
 
-/* 流水线阶段：顺序固定，状态与耗时全部由事件推导 */
 const PIPELINE = [
-  { node: "planner",    name: "规划",   role: "Planner" },
-  { node: "scheduler",  name: "调度",   role: "Scheduler" },
-  { node: "researcher", name: "检索",   role: "Researcher" },
-  { node: "aggregator", name: "归约",   role: "Aggregator" },
-  { node: "review",     name: "质检",   role: "Reviewer" },
-  { node: "repair",     name: "修复",   role: "Repair" },
-  { node: "judge",      name: "裁决",   role: "Judge" },
-  { node: "compiler",   name: "成文",   role: "Compiler" },
+  { step: "1", node: "planner",    name: "规划", role: "planner" },
+  { step: "2", node: "scheduler",  name: "调度", role: "scheduler" },
+  { step: "3", node: "researcher", name: "检索", role: "researcher" },
+  { step: "4", node: "aggregator", name: "归约", role: "aggregator" },
+  { step: "5", node: "review",     name: "质检", role: "review" },
+  { step: "6", node: "repair",     name: "修复", role: "repair" },
+  { step: "7", node: "judge",      name: "裁决", role: "judge" },
+  { step: "8", node: "compiler",   name: "成文", role: "compiler" },
 ];
 
 /* ============================================================
-   1. 工具
+   1. 通用工具
    ============================================================ */
 function esc(s) {
   return String(s == null ? "" : s)
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
+
 function cleanQuery(query, runId) {
-  if (runId === 'demo-run-001') return '比较 x-vector 与 ECAPA-TDNN 在说话人验证上的方法原理与性能';
-  if (runId === 'run-active-9002') return '前沿多模态大模型架构机制与长程注意力对比实证';
-  if (runId === 'run-sim-8891') return '对比 x-vector 与 ECAPA-TDNN 在声纹验证上的机制原理';
-  if (runId === 'r1') return '长上下文线性状态空间模型 (Mamba/Jamba) 机制调研';
-  if (!query || query.includes('\ufffd') || query.trim().length === 0) {
-    return '科研多智能体协同调研任务 [' + runId + ']';
+  if (runId === "demo-run-001") return "比较 x-vector 与 ECAPA-TDNN 在说话人验证上的方法原理与性能";
+  if (runId === "run-active-9002") return "前沿多模态大模型架构机制与长程注意力对比实证";
+  if (runId === "run-sim-8891") return "对比 x-vector 与 ECAPA-TDNN 在声纹验证上的机制原理";
+  if (runId === "r1") return "长上下文线性状态空间模型 (Mamba/Jamba) 机制调研";
+  if (!query || query.includes("\ufffd") || query.trim().length === 0) {
+    return "科研多智能体协同调研任务 [" + runId + "]";
   }
   return query;
 }
@@ -527,6 +1753,7 @@ function fmtDur(ms) {
   const m = Math.floor(v / 60000);
   return m + "m" + ((v % 60000) / 1000).toFixed(0) + "s";
 }
+
 function fmtClock(iso) {
   if (!iso) return "—";
   const d = new Date(iso);
@@ -534,6 +1761,7 @@ function fmtClock(iso) {
   const p = function (n) { return String(n).padStart(2, "0"); };
   return p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds());
 }
+
 function fmtDate(iso) {
   if (!iso) return "—";
   const d = new Date(iso);
@@ -541,33 +1769,36 @@ function fmtDate(iso) {
   const p = function (n) { return String(n).padStart(2, "0"); };
   return p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes());
 }
+
 function truncate(s, n) {
   s = String(s == null ? "" : s);
   return s.length > n ? s.slice(0, n - 1) + "…" : s;
 }
-/* metadata 摘要：挑有信息量的键，避免把整包 JSON 摊在列表里 */
-const META_KEYS = ["query", "decision", "gap", "next_query", "action", "stop_reason",
+
+const META_KEYS = [
+  "query", "decision", "gap", "next_query", "action", "stop_reason",
   "task_type", "sop_type", "issue_count", "new_evidence_count", "is_sufficient",
-  "verification_status", "evidence_id", "source_id", "round_no", "repair_count"];
+  "verification_status", "evidence_id", "source_id", "round_no", "repair_count",
+];
 function metaSummary(m) {
   if (!m) return "";
   if (typeof m === "string") return m;
   if (typeof m !== "object") return String(m);
   const parts = [];
-  for (const k of META_KEYS) {
+  for (let i = 0; i < META_KEYS.length; i++) {
+    const k = META_KEYS[i];
     if (m[k] === undefined || m[k] === null || m[k] === "") continue;
     parts.push(k + "=" + (typeof m[k] === "object" ? JSON.stringify(m[k]) : m[k]));
   }
   if (parts.length) return parts.join("  ");
   const keys = Object.keys(m);
-  if (!keys.length) return "";
   return keys.slice(0, 4).map(function (k) {
     return k + "=" + (typeof m[k] === "object" ? JSON.stringify(m[k]) : m[k]);
   }).join("  ");
 }
 
 /* ============================================================
-   2. 内置示例数据（仅在连不上服务时使用，结构对齐 /api/runs/<id>）
+   2. 内置基准示例数据（界面明确标示示例身份）
    ============================================================ */
 function sampleData() {
   const base = Date.now() - 3600 * 1000;
@@ -582,19 +1813,15 @@ function sampleData() {
     });
   };
 
-  /* --- Run A：成功，钻石型 Fork-Join DAG，含并行调度、质检修复与两轮多跳 --- */
   const a = []; a.runId = "demo-run-001"; a.threadId = "demo";
   E(a, 0, 0, "run_start", "planner", "", "SUCCESS", { query: "比较 x-vector 与 ECAPA-TDNN 在说话人验证上的方法原理与性能" });
   E(a, 260, 260, "plan_gate", "planner", "", "SUCCESS", { decision: "ALLOW_WITH_WARNINGS", sop_type: "COMPARISON", repair_count: 1 });
-  
-  // 4 个任务构成分叉-汇聚 DAG：t1 -> (t2, t3 并发) -> t4
   E(a, 300, 0, "task_created", "planner", "t1", "SUCCESS", { task_type: "BACKGROUND", dependencies: [], priority: 1 });
   E(a, 310, 0, "task_created", "planner", "t2", "SUCCESS", { task_type: "COMPARISON", dependencies: ["t1"], priority: 2 });
   E(a, 320, 0, "task_created", "planner", "t3", "SUCCESS", { task_type: "MECHANISM", dependencies: ["t1"], priority: 2 });
   E(a, 330, 0, "task_created", "planner", "t4", "SUCCESS", { task_type: "SYNTHESIS", dependencies: ["t2", "t3"], priority: 3 });
   E(a, 340, 0, "node_end", "planner", "", "SUCCESS", { node: "planner" });
 
-  // 调度 Round 0: 启动根基石任务 t1
   E(a, 360, 20, "task_ready", "scheduler", "t1", "SUCCESS", { round_no: 0 });
   E(a, 390, 15, "task_started", "scheduler", "t1", "SUCCESS", {});
   E(a, 420, 0, "node_start", "researcher", "", "SUCCESS", { node: "researcher" });
@@ -603,78 +1830,57 @@ function sampleData() {
   E(a, 920, 520, "task_completed", "researcher", "t1", "SUCCESS", {});
   E(a, 940, 0, "node_end", "researcher", "", "SUCCESS", { node: "researcher" });
 
-  // 调度 Round 1: t1 闭环，并发派发分支 t2 与 t3 给不同智能体
   E(a, 960, 20, "task_ready", "scheduler", "t2", "SUCCESS", { round_no: 1 });
   E(a, 970, 20, "task_ready", "scheduler", "t3", "SUCCESS", { round_no: 1 });
   E(a, 1000, 15, "task_started", "scheduler", "t2", "SUCCESS", {});
   E(a, 1010, 15, "task_started", "scheduler", "t3", "SUCCESS", {});
-
-  // Researcher 并发执行分支 1 (t2) 与分支 2 (t3)
   E(a, 1030, 0, "node_start", "researcher", "", "SUCCESS", { node: "researcher" });
   E(a, 1080, 420, "rag_retrieval", "researcher", "t2", "SUCCESS", { academic: 5, web: 3, local: 2 });
   E(a, 1520, 380, "multi_hop_iteration", "researcher", "t2", "SUCCESS", { iteration: 1, gap: "缺少 EER 与 minDCF 的公开基准数值", next_query: "x-vector ECAPA-TDNN EER minDCF VoxCeleb benchmark", new_evidence_count: 4, is_sufficient: false, action: "TRIGGER_NEXT_HOP" });
   E(a, 1920, 60, "evidence_registered", "researcher", "t2", "SUCCESS", { evidence_id: "e2", source_id: "s2", source_type: "ACADEMIC", verification_status: "VERIFIED", claim_id: "c2", task_id: "t2" });
   E(a, 2000, 480, "task_completed", "researcher", "t2", "SUCCESS", {});
-
   E(a, 1100, 350, "rag_retrieval", "researcher", "t3", "SUCCESS", { academic: 4, web: 2, local: 1 });
   E(a, 1480, 360, "multi_hop_iteration", "researcher", "t3", "SUCCESS", { iteration: 2, gap: "缺少统计池化层的机制差异说明", next_query: "ECAPA-TDNN attentive statistics pooling channel attention", new_evidence_count: 3, is_sufficient: true, action: "STOP", stop_reason: "GAP_CLOSED" });
   E(a, 1860, 50, "evidence_registered", "researcher", "t3", "SUCCESS", { evidence_id: "e3", source_id: "s3", source_type: "ACADEMIC", verification_status: "VERIFIED", claim_id: "c3", task_id: "t3" });
   E(a, 2150, 450, "task_completed", "researcher", "t3", "SUCCESS", {});
   E(a, 2620, 0, "node_end", "researcher", "", "SUCCESS", { node: "researcher" });
 
-  // 汇聚调度 Round 2: 前置 t2 与 t3 均闭环，启动汇聚任务 t4
   E(a, 2650, 20, "task_ready", "scheduler", "t4", "SUCCESS", { round_no: 2 });
   E(a, 2680, 15, "task_started", "scheduler", "t4", "SUCCESS", {});
   E(a, 2720, 240, "aggregation", "aggregator", "t4", "SUCCESS", { source_count: 3, evidence_count: 3, claim_by_status: { SUPPORTED: 3 } });
-
-  // 质检与修复：Reviewer 发现引用缺失，触发 Repair reopen t3 补全
   E(a, 3000, 180, "review_issue", "review", "t4", "SUCCESS", { issue_count: 1, category: "CITATION_MISSING" });
   E(a, 3200, 280, "repair", "repair", "t3", "SUCCESS", { added: 0, removed: 0, reopened: 1, reason: "补全注意力机制对比的外键引用" });
   E(a, 3500, 0, "task_reopened", "repair", "t3", "SUCCESS", {});
   E(a, 3580, 420, "task_completed", "researcher", "t3", "SUCCESS", {});
-
-  // 终审与成文
   E(a, 4050, 160, "task_completed", "aggregator", "t4", "SUCCESS", {});
   E(a, 4250, 160, "judge_decision", "judge", "", "SUCCESS", { decision: "COMPILE", unfinished: 0, stagnant: false });
   E(a, 4450, 220, "citation_verified", "compiler", "", "SUCCESS", { verified: 3, total: 3 });
   E(a, 4820, 0, "run_end", "compiler", "", "SUCCESS", { termination_reason: "多智能体分支任务全部闭环" });
 
-  /* --- Run B：运行中，钻石拓扑异步并发推进 --- */
   const b = []; b.runId = "run-active-9002"; b.threadId = "demo";
   E(b, 0, 0, "run_start", "planner", "", "SUCCESS", { query: "前沿多模态大模型架构机制与长程注意力对比实证" });
   E(b, 300, 300, "plan_gate", "planner", "", "SUCCESS", { decision: "ALLOW", sop_type: "MECHANISM", repair_count: 0 });
-  
-  // 4 个任务构成分叉-汇聚 DAG
   E(b, 340, 0, "task_created", "planner", "t1", "SUCCESS", { task_type: "BACKGROUND", dependencies: [], priority: 1 });
   E(b, 350, 0, "task_created", "planner", "t2", "SUCCESS", { task_type: "COMPARISON", dependencies: ["t1"], priority: 2 });
   E(b, 360, 0, "task_created", "planner", "t3", "SUCCESS", { task_type: "MECHANISM", dependencies: ["t1"], priority: 2 });
   E(b, 370, 0, "task_created", "planner", "t4", "SUCCESS", { task_type: "SYNTHESIS", dependencies: ["t2", "t3"], priority: 3 });
-
-  // 调度 t1 完成
   E(b, 380, 25, "task_ready", "scheduler", "t1", "SUCCESS", { round_no: 0 });
   E(b, 410, 18, "task_started", "scheduler", "t1", "SUCCESS", {});
   E(b, 440, 0, "node_start", "researcher", "", "SUCCESS", { node: "researcher" });
   E(b, 500, 480, "rag_retrieval", "researcher", "t1", "SUCCESS", { academic: 8, web: 5, local: 2 });
   E(b, 1000, 40, "evidence_registered", "researcher", "t1", "SUCCESS", { evidence_id: "e1", source_id: "s1", source_type: "ACADEMIC", verification_status: "VERIFIED", claim_id: "c1", task_id: "t1" });
   E(b, 1080, 380, "task_completed", "researcher", "t1", "SUCCESS", {});
-
-  // 并发分发：t2 已完成，t3 正在进行中，t4 处于待执行
   E(b, 1480, 20, "task_ready", "scheduler", "t2", "SUCCESS", { round_no: 1 });
   E(b, 1490, 20, "task_ready", "scheduler", "t3", "SUCCESS", { round_no: 1 });
   E(b, 1520, 18, "task_started", "scheduler", "t2", "SUCCESS", {});
   E(b, 1540, 18, "task_started", "scheduler", "t3", "SUCCESS", {});
-
-  // t2 完成
   E(b, 1580, 360, "rag_retrieval", "researcher", "t2", "SUCCESS", { academic: 4, web: 2, local: 1 });
   E(b, 1960, 40, "evidence_registered", "researcher", "t2", "SUCCESS", { evidence_id: "e2", source_id: "s2", source_type: "ACADEMIC", verification_status: "VERIFIED", claim_id: "c2", task_id: "t2" });
   E(b, 2020, 160, "task_completed", "researcher", "t2", "SUCCESS", {});
-
-  // t3 处于 RUNNING 进行中
   E(b, 2180, 0, "node_start", "researcher", "", "RUNNING", { node: "researcher" });
   E(b, 2220, 520, "multi_hop_iteration", "researcher", "t3", "SUCCESS", { iteration: 1, gap: "缺少长程注意力的显存占用对比", next_query: "long context attention memory footprint comparison", new_evidence_count: 5, is_sufficient: false, action: "TRIGGER_NEXT_HOP" });
   E(b, 2760, 40, "evidence_registered", "researcher", "t3", "SUCCESS", { evidence_id: "e3", source_id: "s3", source_type: "ACADEMIC", verification_status: "PENDING", claim_id: "c3", task_id: "t3" });
 
-  /* --- Run C：失败，检索阶段熔断 --- */
   const c = []; c.runId = "run-sim-8891"; c.threadId = "demo";
   E(c, 0, 0, "run_start", "planner", "", "SUCCESS", { query: "对比 x-vector 与 ECAPA-TDNN 在声纹验证上的机制原理" });
   E(c, 220, 220, "plan_gate", "planner", "", "SUCCESS", { decision: "ALLOW", sop_type: "COMPARISON", repair_count: 0 });
@@ -698,17 +1904,12 @@ function sampleData() {
   };
 }
 
-/* 把事件数组聚合成本页需要的详情结构（与后端 run_detail 同构） */
 function pack(events, finalStatus, query) {
   events.forEach(function (e) { e.run_id = events.runId; e.thread_id = events.threadId; });
   const first = events[0], last = events[events.length - 1];
   const cnt = function (t) { return events.filter(function (e) { return e.event_type === t; }).length; };
-  const claimByStatus = { SUPPORTED: 0, PARTIALLY_SUPPORTED: 0, UNSUPPORTED: 0, CONTRADICTED: 0 };
-  const hopCount = cnt("multi_hop_iteration");
-
   const summary = {
-    run_id: events.runId, thread_id: events.threadId,
-    query: query,
+    run_id: events.runId, thread_id: events.threadId, query: query,
     start_time: first.timestamp, end_time: last.timestamp,
     total_duration: new Date(last.timestamp) - new Date(first.timestamp),
     final_status: finalStatus,
@@ -717,59 +1918,42 @@ function pack(events, finalStatus, query) {
       return j ? (j.metadata || {}).decision || "" : "";
     })(),
     total_tasks: new Set(events.filter(function (e) { return e.task_id; }).map(function (e) { return e.task_id; })).size,
-    completed_tasks: cnt("task_completed"),
-    failed_tasks: cnt("task_failed"),
-    reopened_tasks: cnt("task_reopened"),
+    completed_tasks: new Set(events.filter(function (e) { return e.event_type === "task_completed" && e.task_id; }).map(function (e) { return e.task_id; })).size,
+    failed_tasks: new Set(events.filter(function (e) { return e.event_type === "task_failed" && e.task_id; }).map(function (e) { return e.task_id; })).size,
+    reopened_tasks: new Set(events.filter(function (e) { return e.event_type === "task_reopened" && e.task_id; }).map(function (e) { return e.task_id; })).size,
     skipped_tasks: cnt("task_skipped"),
-    total_llm_calls: cnt("llm_call"),
-    total_tool_calls: cnt("tool_call"),
-    total_retries: cnt("retry"),
-    total_fallbacks: cnt("fallback"),
-    circuit_breaker_events: cnt("circuit_breaker"),
+    total_retries: cnt("retry"), total_fallbacks: cnt("fallback"), circuit_breaker_events: cnt("circuit_breaker"),
     source_count: new Set(events.map(function (e) { return (e.metadata || {}).source_id; }).filter(Boolean)).size,
     evidence_count: cnt("evidence_registered"),
-    supported_claims: claimByStatus.SUPPORTED,
-    partial_claims: claimByStatus.PARTIALLY_SUPPORTED,
-    unsupported_claims: claimByStatus.UNSUPPORTED,
-    contradicted_claims: claimByStatus.CONTRADICTED,
+    supported_claims: 0, partial_claims: 0, unsupported_claims: 0, contradicted_claims: 0,
     review_issue_count: events.reduce(function (s, e) {
       return e.event_type === "review_issue" ? s + (Number((e.metadata || {}).issue_count) || 0) : s;
     }, 0),
-    repair_rounds: cnt("repair"),
-    rag_iterations: cnt("rag_iteration"),
-    multi_hop_iterations: hopCount,
+    repair_rounds: cnt("repair"), rag_iterations: cnt("rag_iteration"), multi_hop_iterations: cnt("multi_hop_iteration"),
     termination_reason: (function () {
       const r = events.filter(function (e) { return e.event_type === "run_end"; }).pop();
       return r ? (r.metadata || {}).termination_reason || "" : "";
     })(),
   };
 
-  /* 声明支撑分布：优先取 aggregation 事件，否则按证据核验状态推导 */
   const agg = events.filter(function (e) { return e.event_type === "aggregation"; }).pop();
   if (agg && agg.metadata && agg.metadata.claim_by_status) {
-    const c = agg.metadata.claim_by_status;
-    summary.supported_claims = Number(c.SUPPORTED) || 0;
-    summary.partial_claims = Number(c.PARTIALLY_SUPPORTED) || 0;
-    summary.unsupported_claims = Number(c.UNSUPPORTED) || 0;
-    summary.contradicted_claims = Number(c.CONTRADICTED) || 0;
+    const cs = agg.metadata.claim_by_status;
+    summary.supported_claims = Number(cs.SUPPORTED) || 0;
+    summary.partial_claims = Number(cs.PARTIALLY_SUPPORTED) || 0;
+    summary.unsupported_claims = Number(cs.UNSUPPORTED) || 0;
+    summary.contradicted_claims = Number(cs.CONTRADICTED) || 0;
   }
 
   return {
-    run_id: events.runId,
-    thread_id: events.threadId,
-    query: query,
-    final_status: finalStatus,
-    summary: summary,
-    events: events,
-    dag_graph: buildDag(events),
-    trace: buildTrace(events),
+    run_id: events.runId, thread_id: events.threadId, query: query,
+    final_status: finalStatus, summary: summary, events: events,
+    dag_graph: buildDag(events), trace: buildTrace(events),
     rag: {
       rag_iterations: events.filter(function (e) { return e.event_type === "rag_iteration"; }).map(function (e) { return e.metadata || {}; }),
       multi_hop_iterations: events.filter(function (e) { return e.event_type === "multi_hop_iteration"; }).map(function (e) { return e.metadata || {}; }),
     },
-    reliability: {
-      retries: cnt("retry"), fallbacks: cnt("fallback"), circuit_breakers: cnt("circuit_breaker"),
-    },
+    reliability: { retries: cnt("retry"), fallbacks: cnt("fallback"), circuit_breakers: cnt("circuit_breaker") },
   };
 }
 
@@ -813,39 +1997,33 @@ function buildTrace(events) {
 }
 
 /* ============================================================
-   3. 应用状态
+   3. 状态管理与接口读取
    ============================================================ */
 const state = {
   runs: [],
   currentId: null,
   detail: null,
   tab: "dag",
-  statusFilter: "",
   quick: "",
   keyword: "",
   live: false,
   selectedTask: null,
   evtFilter: { node: "", type: "", kw: "" },
+  evtFocusPulse: false,
 };
-
 const SAMPLES = sampleData();
 
-/* ============================================================
-   4. 数据加载
-   ============================================================ */
 async function api(path) {
   const res = await fetch(path, { headers: { Accept: "application/json" } });
   if (!res.ok) throw new Error("HTTP " + res.status);
   return res.json();
 }
 
-function useSamples(reason) {
-  state.live = false;
-  state.runs = Object.keys(SAMPLES).map(function (k) {
-    return Object.assign({ run_id: k }, SAMPLES[k].summary);
-  });
-  const stamp = document.getElementById("stamp");
-  if (stamp) stamp.innerHTML = '<span class="dot-live"></span>已就绪 · 全链路可观测';
+function setModePill(elId, isDemo, text) {
+  const el = document.getElementById(elId);
+  if (!el) return;
+  el.textContent = text;
+  el.classList.toggle("is-demo", !!isDemo);
 }
 
 async function loadRuns() {
@@ -856,24 +2034,32 @@ async function loadRuns() {
     const liveRuns = data.runs || [];
     const sampleKeys = Object.keys(SAMPLES);
     const sampleSummaries = sampleKeys.map(function (k) {
-      return Object.assign({ run_id: k }, SAMPLES[k].summary);
+      return Object.assign({ run_id: k, _isSample: true }, SAMPLES[k].summary);
     });
-    // 优先注入高质量 3 套演示会话置顶，其余为后端真实历史数据
     const otherRuns = liveRuns.filter(function (r) { return sampleKeys.indexOf(r.run_id) === -1; });
     state.runs = sampleSummaries.concat(otherRuns);
     state.live = true;
+    setModePill("runs-mode-pill", otherRuns.length === 0, otherRuns.length ? "本地实时 + 基准示例" : "基准示例数据");
     const stamp = document.getElementById("stamp");
-    if (stamp) stamp.innerHTML = '<span class="dot-live"></span>已连接 · ' + fmtClock(new Date().toISOString());
+    if (stamp) stamp.textContent = "已同步 " + fmtClock(new Date().toISOString());
   } catch (err) {
-    useSamples(err && err.message ? err.message : "无法访问");
+    state.live = false;
+    state.runs = Object.keys(SAMPLES).map(function (k) {
+      return Object.assign({ run_id: k, _isSample: true }, SAMPLES[k].summary);
+    });
+    setModePill("runs-mode-pill", true, "离线示例模式");
+    const stamp = document.getElementById("stamp");
+    if (stamp) stamp.textContent = "离线只读";
   }
 
+  renderQuickFilters();
   renderRunList();
 
-  const hashId = (location.hash || "").replace(/^#\/?/, "");
+  const rawHash = (location.hash || "").replace(/^#\/?/, "");
+  const isDualKbHash = rawHash.toLowerCase().indexOf("dualkb") === 0;
   let target = null;
-  if (hashId && state.runs.some(function (r) { return r.run_id === hashId; })) {
-    target = hashId;
+  if (!isDualKbHash && rawHash && state.runs.some(function (r) { return r.run_id === rawHash; })) {
+    target = rawHash;
   } else if (state.currentId && state.runs.some(function (r) { return r.run_id === state.currentId; })) {
     target = state.currentId;
   } else {
@@ -887,46 +2073,49 @@ async function loadRuns() {
     if (!target && state.runs.length) target = state.runs[0].run_id;
   }
 
-  if (target) selectRun(target);
-  else if (list) list.innerHTML = '<div class="state"><div class="big">暂无运行记录</div>日志目录中没有可索引的审计事件</div>';
+  if (target) selectRun(target, isDualKbHash || kbState.view === "dualkb");
+  else if (list) list.innerHTML = '<div class="empty-box"><div class="empty-title">暂无运行记录</div><div class="empty-desc">日志目录中没有可索引的审计事件</div></div>';
 }
 
-async function selectRun(id) {
+async function selectRun(id, preserveHash) {
   state.currentId = id;
   state.selectedTask = null;
-  if (location.hash !== "#/" + id) history.replaceState(null, "", "#/" + id);
+  /* 仅当处于调研追踪工作区时才更新 Run 深链，绝不覆写 #dualkb */
+  if (!preserveHash && kbState.view === "runs" && location.hash !== "#/" + id) {
+    history.replaceState(null, "", "#/" + id);
+  }
   renderRunList();
 
   const detail = document.getElementById("detail");
   if (!detail) return;
-  detail.innerHTML = '<div class="skeleton"><div class="sk-line"></div><div class="sk-line"></div><div class="sk-line"></div><div class="sk-line"></div></div>';
+  detail.innerHTML = '<div class="skeleton"><div class="sk-bar lg"></div><div class="sk-bar md"></div><div class="sk-bar sm"></div></div>';
 
   try {
     let d = null;
-    if (SAMPLES[id]) {
-      // 演示专用的三大基准场景优先使用完备的 mock 数据，保障截图与演示时的全链路闭环与阶段耗时
-      d = SAMPLES[id];
-    } else if (state.live) {
+    if (SAMPLES[id]) d = SAMPLES[id];
+    else if (state.live) {
       try { d = await api("/api/runs/" + encodeURIComponent(id)); }
       catch (e) { d = SAMPLES[id] || null; }
     } else {
       d = SAMPLES[id] || null;
     }
-    if (!d) throw new Error("run 不存在");
+    if (!d) throw new Error("未找到对应会话记录");
     state.detail = d;
     renderDetail(d);
   } catch (err) {
     state.detail = null;
-    detail.innerHTML = '<div class="state"><div class="big">加载失败</div>' + esc(err.message || String(err)) + "</div>";
+    detail.innerHTML = '<div class="empty-box"><div class="empty-title">会话加载失败</div><div class="empty-desc">' + esc(err.message || String(err)) + '</div><button type="button" class="btn" id="btn-retry-run">重试加载</button></div>';
+    const retry = document.getElementById("btn-retry-run");
+    if (retry) retry.addEventListener("click", function () { selectRun(id, false); });
   }
 }
 
 /* ============================================================
-   5. 渲染：左栏
+   4. 渲染：调研会话索引栏（明确分组隔离示例数据与本地实时记录）
    ============================================================ */
 const QUICK = [
   { key: "", label: "全部" },
-  { key: "SUCCESS", label: "成功" },
+  { key: "SUCCESS", label: "已完成" },
   { key: "RUNNING", label: "运行中" },
   { key: "FAILED", label: "失败" },
 ];
@@ -935,7 +2124,7 @@ function renderQuickFilters() {
   const box = document.getElementById("quick-filters");
   if (!box) return;
   box.innerHTML = QUICK.map(function (q) {
-    return '<button type="button" class="chip' + (state.quick === q.key ? " on" : "") +
+    return '<button type="button" class="filter-tab' + (state.quick === q.key ? " on" : "") +
       '" data-quick="' + esc(q.key) + '">' + esc(q.label) + "</button>";
   }).join("");
 }
@@ -951,57 +2140,69 @@ function visibleRuns() {
   });
 }
 
+function runItemHtml(r) {
+  const q = cleanQuery(r.query, r.run_id);
+  const tasks = Number(r.total_tasks) || 0;
+  const done = Number(r.completed_tasks) || 0;
+  const isSample = !!SAMPLES[r.run_id];
+  return '<button type="button" class="index-item' + (r.run_id === state.currentId ? " on" : "") + '" data-run="' + esc(r.run_id) + '">' +
+    '<div class="index-item-top">' +
+      '<span class="index-code-wrap"><span class="index-code">' + esc(r.run_id) + "</span>" + (isSample ? '<span class="sample-chip">示例</span>' : "") + "</span>" +
+      badgeHtml(r.final_status) +
+    "</div>" +
+    '<div class="index-q">' + esc(q) + "</div>" +
+    '<div class="index-meta">' +
+      "<span>" + esc(fmtDate(r.start_time)) + "</span>" +
+      "<span>" + esc(fmtDur(r.total_duration)) + "</span>" +
+      "<span>" + done + "/" + tasks + " 任务</span>" +
+      (Number(r.evidence_count) ? "<span>" + Number(r.evidence_count) + " 证据</span>" : "") +
+    "</div>" +
+  "</button>";
+}
+
 function renderRunList() {
   const box = document.getElementById("run-list");
   const count = document.getElementById("run-count");
   if (!box) return;
   const runs = visibleRuns();
 
-  if (count) count.textContent = runs.length + (runs.length !== state.runs.length ? " / " + state.runs.length : "");
-
+  if (count) count.textContent = runs.length + (runs.length !== state.runs.length ? " / " + state.runs.length : " 条");
   if (!runs.length) {
-    box.innerHTML = '<div class="state"><div class="big">无匹配会话</div>调整筛选条件或关键词</div>';
+    box.innerHTML = '<div class="empty-box"><div class="empty-title">无匹配会话</div><div class="empty-desc">调整状态筛选或清空搜索关键词</div><button type="button" class="btn" data-clear-runs-filter="1">重置筛选</button></div>';
     return;
   }
 
-  box.innerHTML = runs.map(function (r) {
-    const q = cleanQuery(r.query, r.run_id);
-    const tasks = Number(r.total_tasks) || 0;
-    const done = Number(r.completed_tasks) || 0;
-    return '<div class="run-item' + (r.run_id === state.currentId ? " on" : "") + '" data-run="' + esc(r.run_id) + '">' +
-      '<div class="run-top">' +
-        '<span class="run-id">' + esc(r.run_id) + "</span>" +
-        tagHtml(r.final_status) +
-      "</div>" +
-      '<div class="run-query">' + esc(q) + "</div>" +
-      '<div class="run-foot">' +
-        "<span>" + esc(fmtDate(r.start_time)) + "</span>" +
-        "<span>" + esc(fmtDur(r.total_duration)) + "</span>" +
-        "<span>" + done + "/" + tasks + " 任务</span>" +
-        (Number(r.evidence_count) ? "<span>" + Number(r.evidence_count) + " 证据</span>" : "") +
-      "</div>" +
-    "</div>";
-  }).join("");
+  const sampleList = runs.filter(function (r) { return !!SAMPLES[r.run_id]; });
+  const liveList = runs.filter(function (r) { return !SAMPLES[r.run_id]; });
+  let html = "";
+  if (sampleList.length) {
+    html += '<div class="list-group-head"><span>内置基准示例</span><span class="mono">' + sampleList.length + "</span></div>" +
+            sampleList.map(runItemHtml).join("");
+  }
+  if (liveList.length) {
+    html += '<div class="list-group-head"><span>本地审计记录</span><span class="mono">' + liveList.length + "</span></div>" +
+            liveList.map(runItemHtml).join("");
+  }
+  box.innerHTML = html;
 }
 
 /* ============================================================
-   6. 渲染：详情
+   5. 渲染：调研追踪主档案
    ============================================================ */
 function renderDetail(d) {
   const box = document.getElementById("detail");
   if (!box) return;
-  /* 后端 run_detail 把 summary 字段摊在顶层；内置示例数据则嵌在 summary 下，两者都要兼容 */
   const s = d.summary || d;
   const status = d.final_status || s.final_status || "UNKNOWN";
 
   box.innerHTML =
     renderHead(d, s, status) +
     renderKpis(d, s, status) +
-    renderStages(d, status) +
-    '<div class="tabs" id="tabs">' + tabsHtml(d) + "</div>" +
-    '<div id="panes"></div>';
+    renderPipeline(d, status) +
+    '<div class="tabs-bar" id="tabs" role="tablist">' + tabsHtml(d) + "</div>" +
+    '<div class="pane-body" id="panes"></div>';
 
-  bindTabs();
+  bindDetailControls();
   renderPane();
 }
 
@@ -1009,19 +2210,23 @@ function renderHead(d, s, status) {
   const claims = (Number(s.supported_claims) || 0) + (Number(s.partial_claims) || 0) +
                  (Number(s.unsupported_claims) || 0) + (Number(s.contradicted_claims) || 0);
   const q = cleanQuery(d.query || s.query, d.run_id);
-  return '<div class="run-head">' +
-    '<div class="run-head-top">' +
+  const isSample = !!SAMPLES[d.run_id];
+  return '<div class="doc-head">' +
+    '<div class="doc-head-top">' +
       "<h1>" + esc(q) + "</h1>" +
-      tagHtml(status) +
+      '<div class="doc-head-badges">' +
+        (isSample ? '<span class="mode-pill is-demo">基准示例</span>' : "") +
+        badgeHtml(status) +
+      "</div>" +
     "</div>" +
-    '<div class="run-head-meta">' +
-      "<span>Run <b class=\"mono\">" + esc(d.run_id) + "</b></span>" +
-      "<span>线程 <b class=\"mono\">" + esc(d.thread_id || "—") + "</b></span>" +
+    '<div class="doc-meta-row">' +
+      '<span>会话 ID <b class="mono">' + esc(d.run_id) + "</b></span>" +
+      '<span>线程 <b class="mono">' + esc(d.thread_id || "—") + "</b></span>" +
       "<span>开始 <b>" + esc(fmtDate(s.start_time)) + "</b></span>" +
-      "<span>" + (status === "RUNNING" ? "最后活动" : "结束") + " <b>" + esc(s.end_time ? fmtClock(s.end_time) : "—") + "</b></span>" +
-      (s.verdict ? "<span>裁决 <b class=\"mono\">" + esc(s.verdict) + "</b></span>" : "") +
-      (s.termination_reason ? "<span>终止原因 <b>" + esc(s.termination_reason) + "</b></span>" : "") +
-      (claims ? "<span>声明 <b class=\"num\">" + claims + "</b> 条</span>" : "") +
+      "<span>" + (status === "RUNNING" ? "最近活动" : "结束") + " <b>" + esc(s.end_time ? fmtClock(s.end_time) : "—") + "</b></span>" +
+      (s.verdict ? '<span>终审裁决 <b class="mono">' + esc(s.verdict) + "</b></span>" : "") +
+      (s.termination_reason ? "<span>终止说明 <b>" + esc(s.termination_reason) + "</b></span>" : "") +
+      (claims ? '<span>声明 <b class="num">' + claims + "</b> 条</span>" : "") +
     "</div>" +
   "</div>";
 }
@@ -1037,88 +2242,59 @@ function renderKpis(d, s, status) {
   const trace = d.trace || [];
   const verified = trace.filter(function (t) { return String(t.verification_status).toUpperCase() === "VERIFIED"; }).length;
   const rel = d.reliability || {};
-  const reliabilityHits = (Number(rel.retries) || 0) + (Number(rel.fallbacks) || 0) + (Number(rel.circuit_breakers) || 0);
-
-  const cells = [];
+  const relHits = (Number(rel.retries) || 0) + (Number(rel.fallbacks) || 0) + (Number(rel.circuit_breakers) || 0);
 
   const totalMs = Number(s.total_duration) || 0;
   const evs = d.events || [];
-  const eventSpan = (evs.length > 1) ? Math.max(0, new Date(evs[evs.length - 1].timestamp) - new Date(evs[0].timestamp)) : 0;
-  const actualMs = totalMs > 0 ? totalMs : eventSpan;
-  cells.push({
-    label: "总耗时",
-    value: actualMs > 0 ? fmtDur(actualMs) : "—",
-    unit: "",
-    note: actualMs > 0 ? "首事件 → 末事件" : "事件未记录耗时",
-    tone: "",
-  });
+  const span = evs.length > 1 ? Math.max(0, new Date(evs[evs.length - 1].timestamp) - new Date(evs[0].timestamp)) : 0;
+  const actualMs = totalMs > 0 ? totalMs : span;
 
-  cells.push({
-    label: "任务闭环",
-    value: done + " / " + total,
-    unit: "",
-    note: failed ? failed + " 个失败"
-        : (reopened ? reopened + " 个曾重开"
-        : (done === total && total > 0 ? "全部完成" : (total - done) + " 个未完成")),
-    tone: failed ? "is-err" : (done === total && total > 0 ? "is-ok" : ""),
-  });
+  const cells = [
+    {
+      label: "总耗时", value: actualMs > 0 ? fmtDur(actualMs) : "—", unit: "",
+      note: actualMs > 0 ? "首末事件跨度" : "未记录耗时", tone: "",
+    },
+    {
+      label: "任务闭环", value: done + " / " + total, unit: "",
+      note: failed ? failed + " 项失败" : (reopened ? reopened + " 项曾重开" : (done === total && total > 0 ? "全部闭环" : (total - done) + " 项未完")),
+      tone: failed ? "is-err" : (done === total && total > 0 ? "is-ok" : ""),
+    },
+    {
+      label: "登记证据", value: String(Number(s.evidence_count) || trace.length || 0), unit: "条",
+      note: (Number(s.source_count) || 0) + " 个独立来源", tone: "",
+    },
+    claims > 0
+      ? {
+          label: "声明支撑率", value: Math.round((supp / claims) * 100) + "%", unit: "",
+          note: supp + " / " + claims + " 条有支撑",
+          tone: supp === claims ? "is-ok" : (supp / claims >= 0.5 ? "is-warn" : "is-err"),
+        }
+      : {
+          label: "证据核验率", value: trace.length ? Math.round((verified / trace.length) * 100) + "%" : "—", unit: "",
+          note: trace.length ? verified + " / " + trace.length + " 条已核验" : "未登记证据",
+          tone: trace.length === 0 ? "" : (verified === trace.length ? "is-ok" : "is-warn"),
+        },
+    {
+      label: "多跳补查", value: String(Number(s.multi_hop_iterations) || ((d.rag && d.rag.multi_hop_iterations) ? d.rag.multi_hop_iterations.length : 0)), unit: "轮",
+      note: (Number(s.rag_iterations) || 0) + " 次单轮召回", tone: "",
+    },
+    {
+      label: "降级与熔断", value: String(relHits), unit: "次",
+      note: status === "RUNNING" ? "执行中统计" : "重试 / 降级 / 熔断",
+      tone: relHits === 0 ? "is-ok" : (Number(rel.circuit_breakers) ? "is-err" : "is-warn"),
+    },
+  ];
 
-  cells.push({
-    label: "证据 / 来源",
-    value: String(Number(s.evidence_count) || trace.length || 0),
-    unit: "条",
-    note: (Number(s.source_count) || 0) + " 个来源",
-    tone: "",
-  });
-
-  /* 声明支撑率：无声明数据时退回证据核验率，避免显示无依据的百分比 */
-  if (claims > 0) {
-    const rate = Math.round((supp / claims) * 100);
-    cells.push({
-      label: "声明支撑率",
-      value: rate + "%",
-      unit: "",
-      note: supp + " / " + claims + " 条有支撑",
-      tone: rate === 100 ? "is-ok" : (rate >= 50 ? "is-warn" : "is-err"),
-    });
-  } else {
-    const rate = trace.length ? Math.round((verified / trace.length) * 100) : 0;
-    cells.push({
-      label: "证据核验率",
-      value: trace.length ? rate + "%" : "—",
-      unit: "",
-      note: trace.length ? verified + " / " + trace.length + " 条已核验" : "本次运行未登记证据",
-      tone: trace.length === 0 ? "" : (rate === 100 ? "is-ok" : "is-warn"),
-    });
-  }
-
-  cells.push({
-    label: "多跳检索",
-    value: String(Number(s.multi_hop_iterations) || ((d.rag && d.rag.multi_hop_iterations) ? d.rag.multi_hop_iterations.length : 0)),
-    unit: "轮",
-    note: (Number(s.rag_iterations) || 0) + " 次单轮召回",
-    tone: "",
-  });
-
-  cells.push({
-    label: "可靠性事件",
-    value: String(reliabilityHits),
-    unit: "次",
-    note: status === "RUNNING" ? "运行中统计" : "重试 / 降级 / 熔断",
-    tone: reliabilityHits === 0 ? "is-ok" : (Number(rel.circuit_breakers) ? "is-err" : "is-warn"),
-  });
-
-  return '<div class="kpi-row">' + cells.map(function (c) {
-    return '<div class="kpi ' + c.tone + '">' +
-      '<div class="kpi-label">' + esc(c.label) + "</div>" +
-      '<div class="kpi-value">' + esc(c.value) + (c.unit ? '<span class="unit">' + esc(c.unit) + "</span>" : "") + "</div>" +
-      '<div class="kpi-note">' + esc(c.note) + "</div>" +
+  return '<div class="metric-strip">' + cells.map(function (c) {
+    return '<div class="metric-cell ' + c.tone + '">' +
+      '<div class="metric-label">' + esc(c.label) + "</div>" +
+      '<div class="metric-val">' + esc(c.value) + (c.unit ? '<span class="unit">' + esc(c.unit) + "</span>" : "") + "</div>" +
+      '<div class="metric-note">' + esc(c.note) + "</div>" +
     "</div>";
   }).join("") + "</div>";
 }
 
-/* 阶段流水线：状态与耗时全部由事件推导，不写死 */
-function renderStages(d, runStatus) {
+function renderPipeline(d, runStatus) {
   const events = d.events || [];
   const byNode = {};
   events.forEach(function (e) {
@@ -1133,53 +2309,62 @@ function renderStages(d, runStatus) {
     if (e.timestamp > b.last) b.last = e.timestamp;
   });
 
-  const activeNode = (function () {
-    for (let i = events.length - 1; i >= 0; i--) {
-      const n = String(events[i].node || "").toLowerCase();
-      if (n) return n;
-    }
-    return "";
-  })();
+  let activeNode = "";
+  for (let i = events.length - 1; i >= 0; i--) {
+    const n = String(events[i].node || "").toLowerCase();
+    if (n) { activeNode = n; break; }
+  }
 
-  const html = PIPELINE.map(function (p) {
+  let maxSpan = 1;
+  PIPELINE.forEach(function (p) {
     const b = byNode[p.node];
-    let cls = "idle", label = "未执行";
+    if (!b) return;
+    const sp = Math.max(b.duration, new Date(b.last) - new Date(b.first));
+    if (sp > maxSpan) maxSpan = sp;
+  });
+
+  const nodesHtml = PIPELINE.map(function (p) {
+    const b = byNode[p.node];
+    let cls = "idle", stateText = "未执行";
     if (b) {
-      if (b.failed) { cls = "err"; label = "失败"; }
-      else if (runStatus === "RUNNING" && p.node === activeNode) { cls = "run"; label = "进行中"; }
-      else { cls = "ok"; label = "完成"; }
+      if (b.failed) { cls = "err"; stateText = "异常"; }
+      else if (runStatus === "RUNNING" && p.node === activeNode) { cls = "run"; stateText = "进行中"; }
+      else { cls = "ok"; stateText = "通过"; }
     } else if (runStatus === "RUNNING") {
-      cls = "idle"; label = "待执行";
+      stateText = "待执行";
     }
     const span = b ? Math.max(b.duration, new Date(b.last) - new Date(b.first)) : 0;
-    return '<div class="stage ' + cls + '">' +
-      '<div class="stage-name">' + esc(p.name) + "</div>" +
-      '<div class="stage-role">' + esc(p.role) + "</div>" +
-      '<div class="stage-foot">' +
-        '<span class="tag ' + cls + '" style="font-size:10px;padding:0 5px">' +
-          '<span class="gl">' + (cls === "ok" ? "●" : cls === "run" ? "◐" : cls === "err" ? "✕" : "○") + "</span>" +
-          esc(label) +
-        "</span>" +
-        "<span>" + (b ? esc(fmtDur(span)) : "—") + "</span>" +
+    const meterPct = b ? Math.max(8, Math.round((span / maxSpan) * 100)) : 0;
+    return '<button type="button" class="pipe-node ' + cls + '" data-pipe-node="' + esc(p.node) + '" title="点击下钻筛选 ' + esc(p.role) + ' 节点审计事件">' +
+      '<div class="pipe-top">' +
+        '<span class="pipe-title-wrap"><span class="pipe-idx">' + esc(p.step) + '</span><span class="pipe-name">' + esc(p.name) + "</span></span>" +
+        '<span class="pipe-ico" aria-label="' + esc(stateText) + '">' + (ICONS[cls] || ICONS.idle) + "</span>" +
       "</div>" +
-    "</div>";
+      '<div class="pipe-role">' + esc(p.role) + "</div>" +
+      '<div class="pipe-dur">' + (b ? "<span>" + esc(fmtDur(span)) + '</span><span class="pipe-cnt">' + b.count + "条</span>" : "<span>" + esc(stateText) + "</span>") + "</div>" +
+      '<span class="pipe-meter" aria-hidden="true"><span class="pipe-meter-fill" style="width:' + meterPct + '%"></span></span>' +
+    "</button>";
   }).join("");
 
-  return '<div class="stages">' +
-    '<div class="stages-head">' +
-      '<span class="stages-title">智能体阶段流水线</span>' +
-      '<span class="stages-hint">左色条 = 状态，时长由该节点事件的时间跨度推导</span>' +
+  return '<section class="pipeline-band" aria-label="8 节点工序检核轨">' +
+    '<div class="band-head">' +
+      "<h2>8 节点工序检核轨</h2>" +
+      '<div class="band-loops">' +
+        '<span class="loop-pill">' + ICONS.loop + "scheduler ⇄ researcher 并发派发</span>" +
+        '<span class="loop-pill">' + ICONS.loop + "repair → scheduler 局部补查</span>" +
+        "<span>点击任意节点下钻事件流</span>" +
+      "</div>" +
     "</div>" +
-    '<div class="stage-track">' + html + "</div>" +
-  "</div>";
+    '<div class="pipeline-rail">' + nodesHtml + "</div>" +
+  "</section>";
 }
 
 const TABS = [
-  { id: "dag",   label: "任务拓扑" },
-  { id: "trace", label: "瀑布时间线" },
-  { id: "rag",   label: "检索迭代" },
-  { id: "evid",  label: "证据溯源" },
-  { id: "events",label: "事件流" },
+  { id: "dag",    label: "任务拓扑" },
+  { id: "trace",  label: "瀑布时间线" },
+  { id: "rag",    label: "检索迭代" },
+  { id: "evid",   label: "证据溯源" },
+  { id: "events", label: "事件流" },
 ];
 
 function tabsHtml(d) {
@@ -1189,66 +2374,83 @@ function tabsHtml(d) {
   const tr = (d.trace || []).length;
   const n = { dag: (g.nodes || []).length, trace: ev, rag: hops, evid: tr, events: ev };
   return TABS.map(function (t) {
-    return '<button type="button" class="tab' + (state.tab === t.id ? " on" : "") +
-      '" data-tab="' + t.id + '">' + esc(t.label) +
-      '<span class="n">' + (n[t.id] || 0) + "</span></button>";
+    const on = state.tab === t.id;
+    return '<button type="button" class="tab-btn' + (on ? " on" : "") + '" data-tab="' + t.id + '" role="tab" aria-selected="' + (on ? "true" : "false") + '">' +
+      esc(t.label) + '<span class="tab-count">' + (n[t.id] || 0) + "</span></button>";
   }).join("");
 }
 
-function bindTabs() {
+function bindDetailControls() {
   const bar = document.getElementById("tabs");
-  if (!bar) return;
-  bar.addEventListener("click", function (e) {
-    const btn = e.target.closest ? e.target.closest("[data-tab]") : null;
-    if (!btn) return;
-    state.tab = btn.getAttribute("data-tab");
-    bar.querySelectorAll(".tab").forEach(function (b) {
-      b.classList.toggle("on", b.getAttribute("data-tab") === state.tab);
+  if (bar) {
+    bar.addEventListener("click", function (e) {
+      const btn = e.target.closest ? e.target.closest("[data-tab]") : null;
+      if (!btn) return;
+      state.tab = btn.getAttribute("data-tab");
+      bar.querySelectorAll(".tab-btn").forEach(function (b) {
+        const on = b.getAttribute("data-tab") === state.tab;
+        b.classList.toggle("on", on);
+        b.setAttribute("aria-selected", on ? "true" : "false");
+      });
+      renderPane();
     });
-    renderPane();
-  });
+  }
+  const pipe = document.querySelector(".pipeline-rail");
+  if (pipe) {
+    pipe.addEventListener("click", function (e) {
+      const btn = e.target.closest ? e.target.closest("[data-pipe-node]") : null;
+      if (!btn) return;
+      const node = btn.getAttribute("data-pipe-node") || "";
+      state.evtFilter.node = node;
+      state.evtFocusPulse = true;
+      state.tab = "events";
+      if (bar) {
+        bar.querySelectorAll(".tab-btn").forEach(function (b) {
+          const on = b.getAttribute("data-tab") === "events";
+          b.classList.toggle("on", on);
+          b.setAttribute("aria-selected", on ? "true" : "false");
+        });
+      }
+      renderPane();
+    });
+  }
 }
 
 function renderPane() {
   const host = document.getElementById("panes");
   const d = state.detail;
   if (!host || !d) return;
-  const pane = TABS.find(function (t) { return t.id === state.tab; });
-  const id = pane ? pane.id : "dag";
   let html = "";
-  if (id === "dag") html = paneDag(d);
-  else if (id === "trace") html = paneWaterfall(d);
-  else if (id === "rag") html = paneRag(d);
-  else if (id === "evid") html = paneEvidence(d);
+  if (state.tab === "dag") html = paneDag(d);
+  else if (state.tab === "trace") html = paneWaterfall(d);
+  else if (state.tab === "rag") html = paneRag(d);
+  else if (state.tab === "evid") html = paneEvidence(d);
   else html = paneEvents(d);
-  host.innerHTML = '<div class="pane on">' + html + "</div>";
-  if (id === "dag") bindDag(d);
-  if (id === "events") bindEvents(d);
+  host.innerHTML = html;
+  if (state.tab === "dag") bindDag(d);
+  if (state.tab === "events") bindEvents(d);
 }
 
 /* ============================================================
-   7. 面板：任务拓扑（纯 SVG，坐标自算，连线端点精确）
+   6. 面板：自适应 DAG 工程结构图（桌面横排 / 窄屏竖排，零节点裁切）
    ============================================================ */
 function paneDag(d) {
   const g = d.dag_graph || {};
   const nodes = g.nodes || [];
   const edges = g.edges || [];
   if (!nodes.length) {
-    return '<div class="state"><div class="big">无任务拓扑</div>本次运行没有 task_created 事件</div>';
+    return '<div class="empty-box"><div class="empty-title">无任务拓扑</div><div class="empty-desc">本次运行未记录 task_created 审计事件</div></div>';
   }
 
   const byId = {};
   nodes.forEach(function (n) { byId[n.id] = n; });
 
-  /* 分层：最长路径法 */
-  const rank = {};
-  const visiting = {};
+  const rank = {}, visiting = {};
   function getRank(id) {
     if (rank[id] !== undefined) return rank[id];
     if (visiting[id]) return 0;
     visiting[id] = true;
-    const n = byId[id];
-    const deps = (n && n.dependencies) || [];
+    const deps = (byId[id] && byId[id].dependencies) || [];
     let mx = -1;
     deps.forEach(function (dp) { if (byId[dp]) mx = Math.max(mx, getRank(dp)); });
     rank[id] = mx + 1;
@@ -1257,101 +2459,128 @@ function paneDag(d) {
   }
   nodes.forEach(function (n) { getRank(n.id); });
 
-  const cols = {};
+  const layers = {};
   nodes.forEach(function (n) {
     const r = rank[n.id] || 0;
-    (cols[r] = cols[r] || []).push(n);
+    (layers[r] = layers[r] || []).push(n);
   });
+  const ranks = Object.keys(layers).map(Number).sort(function (a, b) { return a - b; });
+  let maxBreadth = 1;
+  ranks.forEach(function (r) { maxBreadth = Math.max(maxBreadth, layers[r].length); });
 
-  const NW = 196, NH = 66, GX = 56, GY = 22, PAD = 26;
-  const ranks = Object.keys(cols).map(Number).sort(function (a, b) { return a - b; });
-  let maxRows = 1;
-  ranks.forEach(function (r) { maxRows = Math.max(maxRows, cols[r].length); });
-
-  const W = PAD * 2 + ranks.length * NW + (ranks.length - 1) * GX;
-  const H = PAD * 2 + maxRows * NH + (maxRows - 1) * GY + 18;
-
+  const vertical = window.innerWidth <= 640;
+  let NW, NH, W, H;
   const pos = {};
-  ranks.forEach(function (r, ci) {
-    const list = cols[r];
-    const x = PAD + ci * (NW + GX);
-    const y0 = PAD + 18 + ((maxRows - list.length) * (NH + GY)) / 2;
-    list.forEach(function (n, ri) {
-      pos[n.id] = { x: x, y: y0 + ri * (NH + GY) };
-    });
-  });
 
-  let svg = '<svg width="' + W + '" height="' + H + '" role="img" aria-label="任务依赖拓扑图">';
+  if (vertical) {
+    /* 移动端纵向分层排布：宽 340px 以内，全部节点 100% 可见 */
+    const PAD = 14, GX = 12, GY = 30;
+    NW = maxBreadth > 1 ? 150 : 210;
+    NH = 64;
+    W = Math.max(336, PAD * 2 + maxBreadth * NW + (maxBreadth - 1) * GX);
+    H = PAD * 2 + ranks.length * NH + (ranks.length - 1) * GY;
+    ranks.forEach(function (r, ri) {
+      const list = layers[r];
+      const rowW = list.length * NW + (list.length - 1) * GX;
+      const x0 = (W - rowW) / 2;
+      const y = PAD + ri * (NH + GY);
+      list.forEach(function (n, ci) {
+        pos[n.id] = { x: x0 + ci * (NW + GX), y: y };
+      });
+    });
+  } else {
+    const PAD = 28, GX = 60, GY = 24;
+    NW = 204;
+    NH = 70;
+    W = PAD * 2 + ranks.length * NW + (ranks.length - 1) * GX;
+    H = PAD * 2 + maxBreadth * NH + (maxBreadth - 1) * GY + 12;
+    ranks.forEach(function (r, ci) {
+      const list = layers[r];
+      const x = PAD + ci * (NW + GX);
+      const y0 = PAD + 6 + ((maxBreadth - list.length) * (NH + GY)) / 2;
+      list.forEach(function (n, ri) {
+        pos[n.id] = { x: x, y: y0 + ri * (NH + GY) };
+      });
+    });
+  }
+
+  let svg = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="任务依赖拓扑图">';
   svg += '<defs><marker id="arw" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">' +
-         '<path d="M0 1 L7 4 L0 7 z" fill="#b7bcc4"/></marker></defs>';
+         '<path d="M0 1 L7 4 L0 7 z" fill="#7089a4"/></marker></defs>';
 
   edges.forEach(function (e) {
     const a = pos[e.from], b = pos[e.to];
     if (!a || !b) return;
-    const x1 = a.x + NW, y1 = a.y + NH / 2, x2 = b.x, y2 = b.y + NH / 2;
-    const mx = (x1 + x2) / 2;
-    const path = "M " + x1 + " " + y1 + " C " + mx + " " + y1 + ", " + mx + " " + y2 + ", " + x2 + " " + y2;
-    svg += '<path class="dag-edge" d="' + path + '" marker-end="url(#arw)"/>';
+    if (vertical) {
+      const x1 = a.x + NW / 2, y1 = a.y + NH, x2 = b.x + NW / 2, y2 = b.y;
+      const my = (y1 + y2) / 2;
+      svg += '<path class="dag-edge" d="M ' + x1 + " " + y1 + " C " + x1 + " " + my + ", " + x2 + " " + my + ", " + x2 + " " + y2 + '" marker-end="url(#arw)"/>';
+    } else {
+      const x1 = a.x + NW, y1 = a.y + NH / 2, x2 = b.x, y2 = b.y + NH / 2;
+      const mx = (x1 + x2) / 2;
+      svg += '<path class="dag-edge" d="M ' + x1 + " " + y1 + " C " + mx + " " + y1 + ", " + mx + " " + y2 + ", " + x2 + " " + y2 + '" marker-end="url(#arw)"/>';
+    }
   });
 
   nodes.forEach(function (n) {
     const p = pos[n.id];
     if (!p) return;
     const s = st(n.status);
-    const bar = s.cls === "ok" ? "#1a7f37" : s.cls === "run" ? "#0969da" :
-                s.cls === "warn" ? "#9a6700" : s.cls === "err" ? "#c0222e" : "#c4c9cf";
-    svg += '<g class="dag-node" data-task="' + esc(n.id) + '" tabindex="0" role="button" ' +
-           'aria-label="任务 ' + esc(n.id) + " 状态 " + esc(n.status) + '">' +
-      '<rect class="body" x="' + p.x + '" y="' + p.y + '" width="' + NW + '" height="' + NH + '" rx="7"/>' +
-      '<rect x="' + p.x + '" y="' + p.y + '" width="3.5" height="' + NH + '" rx="1.5" fill="' + bar + '"/>' +
-      '<text class="n-id" x="' + (p.x + 13) + '" y="' + (p.y + 20) + '">' + esc(truncate(n.id, 18)) + "</text>" +
-      '<text class="n-type" x="' + (p.x + 13) + '" y="' + (p.y + 36) + '">' + esc(truncate(n.task_type || "—", 24)) + "</text>" +
-      '<text class="n-meta" x="' + (p.x + 13) + '" y="' + (p.y + 53) + '">' +
-        esc(s.gl) + "  " + esc(n.status) + "  ·  " + esc(n.duration_ms ? fmtDur(n.duration_ms) : "—") +
-      "</text>" +
+    const dotFill = s.cls === "ok" ? "#16653e" : s.cls === "run" ? "#1b467a" : s.cls === "warn" ? "#8a5600" : s.cls === "err" ? "#b84a1b" : "#6c7e91";
+    const typeLimit = vertical ? 15 : 24;
+    svg += '<g class="dag-node is-' + s.cls + '" data-task="' + esc(n.id) + '" tabindex="0" role="button" aria-label="任务 ' + esc(n.id) + " " + esc(s.label) + '">' +
+      '<rect class="node-box" x="' + p.x + '" y="' + p.y + '" width="' + NW + '" height="' + NH + '" rx="2"/>' +
+      '<circle cx="' + (p.x + 14) + '" cy="' + (p.y + 18) + '" r="4" fill="' + dotFill + '"/>' +
+      '<text class="n-id" x="' + (p.x + 25) + '" y="' + (p.y + 22) + '">' + esc(truncate(n.id, 16)) + "</text>" +
+      '<text class="n-type" x="' + (p.x + 11) + '" y="' + (p.y + 39) + '">' + esc(truncate(n.task_type || "—", typeLimit)) + "</text>" +
+      '<text class="n-meta" x="' + (p.x + 11) + '" y="' + (p.y + 55) + '">' + esc(s.label) + " · " + esc(n.duration_ms ? fmtDur(n.duration_ms) : "—") + "</text>" +
     "</g>";
   });
   svg += "</svg>";
 
-  return '<div class="section-label">任务依赖拓扑' +
-      "<small>按依赖分层排列，左侧色条表示任务状态；点击节点查看工单详情</small></div>" +
-    '<div class="dag-scroll">' + svg + "</div>" +
-    '<div class="card dag-detail" id="dag-detail" style="display:none"></div>';
+  return '<div class="sec-block">' +
+    '<div class="sec-head"><h2>任务依赖拓扑</h2><span class="sec-sub">按依赖分层排列，点击任意节点查看工单详情与事件时间序列</span></div>' +
+    '<div class="dag-canvas">' + svg + "</div>" +
+    '<div class="dag-inspector" id="dag-detail" style="display:none"></div>' +
+  "</div>";
 }
 
 function bindDag(d) {
-  const svg = document.querySelector(".dag-scroll svg");
+  const svg = document.querySelector(".dag-canvas svg");
   const box = document.getElementById("dag-detail");
   if (!svg || !box) return;
 
   function show(id) {
+    state.selectedTask = id;
     svg.querySelectorAll(".dag-node").forEach(function (g) {
       g.classList.toggle("on", g.getAttribute("data-task") === id);
     });
-    const nodes = (d.dag_graph || {}).nodes || [];
-    const t = nodes.find(function (n) { return n.id === id; });
+    const t = ((d.dag_graph || {}).nodes || []).find(function (n) { return n.id === id; });
     if (!t) { box.style.display = "none"; return; }
-
-    /* 该任务参与过的全部事件 */
     const evs = (d.events || []).filter(function (e) { return e.task_id === id; });
     const deps = (t.dependencies || []).length ? t.dependencies.join(", ") : "无（根节点）";
-    const dependents = ((d.dag_graph || {}).edges || [])
-      .filter(function (e) { return e.from === id; })
-      .map(function (e) { return e.to; });
+    const downstream = ((d.dag_graph || {}).edges || []).filter(function (e) { return e.from === id; }).map(function (e) { return e.to; });
 
     box.style.display = "block";
-    box.innerHTML = '<div class="dag-detail-inner">' +
-      '<div class="dd-head"><h3>' + esc(t.id) + "</h3>" + tagHtml(t.status) + "</div>" +
-      '<dl class="dd-grid">' +
+    box.innerHTML =
+      '<div class="dag-insp-head"><h3>' + esc(t.id) + "</h3>" + badgeHtml(t.status) + "</div>" +
+      '<dl class="kv-grid">' +
         "<div><dt>任务类型</dt><dd>" + esc(t.task_type || "—") + "</dd></div>" +
-        "<div><dt>优先级</dt><dd>" + esc(t.priority || "—") + "</dd></div>" +
-        "<div><dt>累计耗时</dt><dd>" + esc(t.duration_ms ? fmtDur(t.duration_ms) : "—") + "</dd></div>" +
-        "<div><dt>前置依赖</dt><dd>" + esc(deps) + "</dd></div>" +
-        "<div><dt>下游任务</dt><dd>" + esc(dependents.length ? dependents.join(", ") : "无") + "</dd></div>" +
-        "<div><dt>关联事件</dt><dd>" + evs.length + " 条</dd></div>" +
+        '<div><dt>优先级</dt><dd class="num">' + esc(t.priority || "—") + "</dd></div>" +
+        '<div><dt>累计耗时</dt><dd class="mono">' + esc(t.duration_ms ? fmtDur(t.duration_ms) : "—") + "</dd></div>" +
+        '<div><dt>前置依赖</dt><dd class="mono">' + esc(deps) + "</dd></div>" +
+        '<div><dt>下游节点</dt><dd class="mono">' + esc(downstream.length ? downstream.join(", ") : "无") + "</dd></div>" +
+        '<div><dt>关联事件</dt><dd class="num">' + evs.length + " 条</dd></div>" +
       "</dl>" +
-      '<div class="dd-sum">' + taskTimelineHtml(evs) + "</div>" +
-    "</div>";
+      (evs.length
+        ? evs.map(function (e) {
+            return '<div class="task-ev-row">' +
+              '<span class="mono" style="color:var(--ink-3)">' + esc(fmtClock(e.timestamp)) + "</span>" +
+              '<span class="mono">' + esc(e.event_type) + "</span>" +
+              '<span style="color:var(--ink-2)">' + esc(truncate(metaSummary(e.metadata) || "—", 100)) + "</span>" +
+            "</div>";
+          }).join("")
+        : '<div style="color:var(--ink-3);font-size:var(--text-sm)">该任务暂无关联事件</div>');
   }
 
   svg.addEventListener("click", function (e) {
@@ -1366,35 +2595,27 @@ function bindDag(d) {
     show(g.getAttribute("data-task"));
   });
 
-  if (state.selectedTask) show(state.selectedTask);
-}
-
-function taskTimelineHtml(evs) {
-  if (!evs.length) return '<span style="color:var(--ink-3)">该任务暂无关联事件</span>';
-  return '<div style="font-size:11.5px;color:var(--ink-3);margin-bottom:5px">任务事件序列</div>' +
-    evs.map(function (e) {
-      return '<div style="display:grid;grid-template-columns:64px 130px 1fr;gap:10px;padding:2px 0;' +
-        'border-bottom:1px solid var(--line);font-size:11.5px">' +
-        '<span class="mono" style="color:var(--ink-3)">' + esc(fmtClock(e.timestamp)) + "</span>" +
-        '<span class="mono">' + esc(e.event_type) + "</span>" +
-        '<span style="color:var(--ink-2)">' + esc(truncate(metaSummary(e.metadata), 90)) + "</span>" +
-      "</div>";
-    }).join("");
+  const nodes = (d.dag_graph || {}).nodes || [];
+  if (state.selectedTask && nodes.some(function (n) { return n.id === state.selectedTask; })) {
+    show(state.selectedTask);
+  } else if (nodes.length) {
+    const pick = nodes.find(function (n) { return n.status === "FAILED" || n.status === "REOPENED" || n.status === "RUNNING"; }) || nodes[nodes.length - 1];
+    show(pick.id);
+  }
 }
 
 /* ============================================================
-   8. 面板：瀑布时间线
+   7. 面板：瀑布时间线 / 检索迭代 / 证据溯源 / 事件流
    ============================================================ */
 function paneWaterfall(d) {
   const events = (d.events || []).slice().sort(function (a, b) {
     return String(a.timestamp).localeCompare(String(b.timestamp)) || (a.seq || 0) - (b.seq || 0);
   });
-  if (!events.length) return '<div class="state"><div class="big">无事件</div>本次运行没有审计事件</div>';
+  if (!events.length) return '<div class="empty-box"><div class="empty-title">无审计事件</div><div class="empty-desc">本次运行未采集到节点时序事件</div></div>';
 
-  /* 节点耗时聚合：与上方阶段流水线同口径（累计 duration 与首末事件跨度取较大者） */
   const agg = {};
   events.forEach(function (e) {
-    const n = String(e.node || "(无节点)").toLowerCase();
+    const n = String(e.node || "(未归属)").toLowerCase();
     if (!agg[n]) agg[n] = { ms: 0, count: 0, first: e.timestamp, last: e.timestamp };
     const a = agg[n];
     a.ms += Number(e.duration_ms) || 0;
@@ -1408,25 +2629,20 @@ function paneWaterfall(d) {
   }).sort(function (a, b) { return b.ms - a.ms; });
   const maxMs = Math.max.apply(null, rows.map(function (r) { return r.ms; }).concat([1]));
 
-  const noTiming = rows.every(function (r) { return r.ms <= 0; });
-  const bars = noTiming
-    ? '<div class="state" style="padding:18px"><div class="big">事件未记录耗时</div>' +
-      "本次运行的 duration_ms 全为 0，无法给出节点耗时排名</div>"
+  const bars = rows.every(function (r) { return r.ms <= 0; })
+    ? '<div class="empty-box"><div class="empty-title">未记录耗时</div><div class="empty-desc">所有事件 duration_ms 为 0</div></div>'
     : rows.map(function (r) {
         const pct = Math.max((r.ms / maxMs) * 100, 1.5);
         return '<div class="nbar">' +
           '<span class="nbar-name">' + esc(r.node) + "</span>" +
-          '<span class="nbar-track"><span class="nbar-fill" style="width:' + pct.toFixed(1) +
-            "%;background:" + nodeColor(r.node) + '"></span></span>' +
+          '<span class="nbar-track"><span class="nbar-fill" style="width:' + pct.toFixed(1) + "%;background:" + nodeColor(r.node) + '"></span></span>' +
           '<span class="nbar-val">' + esc(fmtDur(r.ms)) + "</span>" +
         "</div>";
       }).join("");
 
-  /* 事件瀑布：按时刻定位，宽度取真实 duration；duration 为 0 时画时刻刻度 */
   const t0 = new Date(events[0].timestamp).getTime();
   const t1 = new Date(events[events.length - 1].timestamp).getTime();
   const span = Math.max(t1 - t0, 1);
-  /* 时间戳高度集中（例如全部落在同一毫秒）时按事件顺序等距展开，否则按真实时刻定位 */
   const dense = span < 50;
   const total = events.length;
 
@@ -1439,205 +2655,176 @@ function paneWaterfall(d) {
     const inner = w >= 0.4
       ? '<span class="wf-bar" style="left:' + left.toFixed(2) + "%;width:" + w.toFixed(2) + "%;background:" + c + '"></span>'
       : '<span class="wf-tick" style="left:' + left.toFixed(2) + "%;background:" + c + '"></span>';
-    const err = e.error ? ' style="background:var(--err-bg)"' : "";
-    /* 标签靠右时改为向左排布，避免溢出容器 */
     const endPct = left + (w >= 0.4 ? w : 0.6);
-    const flip = endPct > 70;
+    const flip = endPct > 68;
     const labelStyle = flip
       ? "right:" + (100 - left).toFixed(2) + "%;padding-right:6px;text-align:right"
       : "left:" + endPct.toFixed(2) + "%;padding-left:6px";
-    return '<div class="wf-row"' + err + ">" +
+    return '<div class="wf-row' + (e.error ? " is-err" : "") + '">' +
       '<span class="wf-t">' + esc(fmtClock(e.timestamp)) + "</span>" +
       '<span class="wf-node" title="' + esc(e.node) + '">' + esc(truncate(e.node, 12)) + "</span>" +
       '<span class="wf-track" title="' + esc(e.event_type + (dur ? " · " + fmtDur(dur) : "")) + '">' +
         inner +
-        '<span class="wf-label" style="' + labelStyle + '">' +
-          esc(e.event_type) + (e.task_id ? " <b>· " + esc(e.task_id) + "</b>" : "") +
-        "</span>" +
+        '<span class="wf-label" style="' + labelStyle + '">' + esc(e.event_type) + (e.task_id ? " <b>· " + esc(e.task_id) + "</b>" : "") + "</span>" +
       "</span>" +
     "</div>";
   }).join("");
 
-  const legendNodes = rows.map(function (r) { return r.node; });
-  const legend = legendNodes.map(function (n) {
-    return '<span><i style="background:' + nodeColor(n) + '"></i>' + esc(n) + "</span>";
+  const legend = rows.map(function (r) {
+    return '<span><i style="background:' + nodeColor(r.node) + '"></i>' + esc(r.node) + "</span>";
   }).join("");
 
-  return '<div class="section-label">各节点耗时<small>与上方流水线同口径：累计 duration 与首末事件跨度取较大者，降序排列</small></div>' +
-    '<div class="node-bars">' + bars + "</div>" +
-    '<div class="section-label">事件瀑布' +
-      (dense
-        ? "<small>本批事件时间戳集中在 " + esc(span) + "ms 内，横轴改为按事件顺序等距展开</small>"
-        : "<small>横轴为相对时刻；有耗时的事件画成条，零耗时的画成刻度</small>") + "</div>" +
-    '<div class="waterfall">' +
-      '<div class="wf-axis">' +
-        (dense
-          ? "<span>按事件顺序 →</span><span>共 " + total + " 条事件</span><span>时间戳跨度 " + esc(span) + "ms</span>"
-          : "<span>0ms</span><span>" + esc(fmtDur(span / 2)) + "</span><span>" + esc(fmtDur(span)) + "</span>") +
-      "</div>" +
-      wf +
+  return '<div class="sec-block">' +
+      '<div class="sec-head"><h2>节点耗时分布</h2><span class="sec-sub">累计耗时与首末事件跨度取较大值，降序排列</span></div>' +
+      '<div class="node-bars">' + bars + "</div>" +
     "</div>" +
-    '<div class="legend">' + legend + "</div>";
+    '<div class="sec-block">' +
+      '<div class="sec-head"><h2>事件瀑布序列</h2><span class="sec-sub">' + (dense ? "事件集中在 " + esc(span) + "ms 内，按序号等距展开" : "按相对时刻定位，零耗时事件以刻度标示") + "</span></div>" +
+      '<div class="waterfall">' +
+        '<div class="wf-axis">' + (dense ? "<span>序号起点</span><span>共 " + total + " 条事件</span><span>跨度 " + esc(span) + "ms</span>" : "<span>0ms</span><span>" + esc(fmtDur(span / 2)) + "</span><span>" + esc(fmtDur(span)) + "</span>") + "</div>" +
+        wf +
+      "</div>" +
+      '<div class="legend-row">' + legend + "</div>" +
+    "</div>";
 }
 
-/* ============================================================
-   9. 面板：检索迭代
-   ============================================================ */
 function paneRag(d) {
   const events = d.events || [];
-  /* 直接从事件取，可带上事件本身的 task_id（后端 rag 聚合只回传 metadata） */
-  const hops = events.filter(function (e) { return e.event_type === "multi_hop_iteration"; })
-    .map(function (e) {
-      return Object.assign({}, e.metadata || {}, { task_id: e.task_id || (e.metadata || {}).task_id });
-    });
-  const single = events.filter(function (e) { return e.event_type === "rag_iteration"; })
-    .map(function (e) { return Object.assign({}, e.metadata || {}, { task_id: e.task_id }); });
-
+  const hops = events.filter(function (e) { return e.event_type === "multi_hop_iteration"; }).map(function (e) {
+    return Object.assign({}, e.metadata || {}, { task_id: e.task_id || (e.metadata || {}).task_id });
+  });
+  const single = events.filter(function (e) { return e.event_type === "rag_iteration"; }).map(function (e) {
+    return Object.assign({}, e.metadata || {}, { task_id: e.task_id });
+  });
   if (!hops.length && !single.length) {
-    return '<div class="state"><div class="big">无检索迭代记录</div>本次运行没有 multi_hop_iteration / rag_iteration 事件</div>';
+    return '<div class="empty-box"><div class="empty-title">无检索迭代记录</div><div class="empty-desc">本次运行未触发 multi_hop_iteration 或 rag_iteration 事件</div></div>';
   }
 
   let html = "";
   if (hops.length) {
-    html += '<div class="section-label">多跳检索迭代<small>每一跳记录探测到的盲区、改写后的查询与收敛决策</small></div>';
-    html += '<div class="hops">' + hops.map(function (h, i) {
-      const sufficient = h.is_sufficient === true || String(h.action).toUpperCase() === "STOP";
-      const cls = sufficient ? "ok" : "run";
-      const gl = sufficient ? "●" : "◐";
-      const fields = [
-        ["对应任务", h.task_id ? '<code>' + esc(h.task_id) + "</code>" : "—"],
-        ["盲区探测", esc(h.gap || "—")],
-        ["改写查询", h.next_query || h.query ? '<code>' + esc(h.next_query || h.query) + "</code>" : "—"],
-        ["新增证据", h.new_evidence_count === undefined ? "—" : esc(String(h.new_evidence_count)) + " 条"],
-        ["收敛判定", sufficient ? "已充分（SUFFICIENT）" : "继续下一跳（CONTINUE）"],
-        ["执行动作", '<code>' + esc(h.action || "—") + "</code>"],
-      ];
-      if (h.stop_reason) fields.push(["停止原因", '<code>' + esc(h.stop_reason) + "</code>"]);
-
-      return '<div class="hop">' +
-        '<div class="hop-rail"><span class="hop-dot ' + cls + '">' + esc(gl) + "</span>" +
-          (i < hops.length - 1 ? '<span class="hop-line"></span>' : "") +
-        "</div>" +
-        '<div class="hop-body">' +
-          '<div class="hop-title"><strong>第 ' + esc(String(h.iteration === undefined ? i + 1 : h.iteration)) + " 跳</strong>" +
-            '<span class="tag ' + cls + '"><span class="gl">' + esc(gl) + "</span>" +
-            (sufficient ? "已收敛" : "继续检索") + "</span></div>" +
-          '<dl class="hop-grid">' + fields.map(function (f) {
-            return '<div class="hop-field"><dt>' + esc(f[0]) + "</dt><dd>" + f[1] + "</dd></div>";
-          }).join("") + "</dl>" +
-        "</div>" +
-      "</div>";
-    }).join("") + "</div>";
+    html += '<div class="sec-block"><div class="sec-head"><h2>多跳检索与盲区探测</h2><span class="sec-sub">记录每跳探测到的信息盲区、改写查询与收敛裁决</span></div><div class="hop-list">' +
+      hops.map(function (h, i) {
+        const sufficient = h.is_sufficient === true || String(h.action).toUpperCase() === "STOP";
+        const fields = [
+          ["归属任务", h.task_id ? "<code>" + esc(h.task_id) + "</code>" : "—"],
+          ["盲区探测", esc(h.gap || "—")],
+          ["改写查询", h.next_query || h.query ? "<code>" + esc(h.next_query || h.query) + "</code>" : "—"],
+          ["新增证据", h.new_evidence_count === undefined ? "—" : esc(String(h.new_evidence_count)) + " 条"],
+          ["收敛判定", sufficient ? "信息充分，终止下一跳" : "存在盲区，继续检索"],
+          ["执行动作", "<code>" + esc(h.action || "—") + "</code>"],
+        ];
+        if (h.stop_reason) fields.push(["停止原因", "<code>" + esc(h.stop_reason) + "</code>"]);
+        return '<div class="hop-item">' +
+          '<div class="hop-rail"><span class="hop-num ' + (sufficient ? "ok" : "") + '">' + esc(String(h.iteration === undefined ? i + 1 : h.iteration)) + "</span>" +
+            (i < hops.length - 1 ? '<span class="hop-line"></span>' : "") + "</div>" +
+          '<div class="hop-body">' +
+            '<div class="hop-title"><h3>第 ' + esc(String(h.iteration === undefined ? i + 1 : h.iteration)) + " 跳</h3>" +
+              badgeHtml(sufficient ? "COMPLETED" : "RUNNING") + "</div>" +
+            '<dl class="hop-dl">' + fields.map(function (f) {
+              return '<div class="hop-row"><dt>' + esc(f[0]) + "</dt><dd>" + f[1] + "</dd></div>";
+            }).join("") + "</dl>" +
+          "</div>" +
+        "</div>";
+      }).join("") + "</div></div>";
   }
 
   if (single.length) {
-    html += '<div class="section-label" style="margin-top:18px">单轮召回<small>三通道各自的召回数量</small></div>' +
-      '<div class="table-wrap"><table><thead><tr>' +
-      "<th>#</th><th>学术</th><th>联网</th><th>本地</th><th>充分性</th><th>查询改写</th>" +
-      "</tr></thead><tbody>" +
+    html += '<div class="sec-block"><div class="sec-head"><h2>单轮三通道召回</h2><span class="sec-sub">学术 / 联网 / 本地双库各自召回条目</span></div>' +
+      '<div class="table-wrap"><table><thead><tr><th class="narrow">#</th><th class="narrow">学术</th><th class="narrow">联网</th><th class="narrow">本地</th><th class="narrow">充分性</th><th>查询改写</th></tr></thead><tbody>' +
       single.map(function (r, i) {
-        return "<tr><td>" + (i + 1) + "</td>" +
-          '<td class="num">' + esc(r.academic === undefined ? "—" : r.academic) + "</td>" +
-          '<td class="num">' + esc(r.web === undefined ? "—" : r.web) + "</td>" +
-          '<td class="num">' + esc(r.local === undefined ? "—" : r.local) + "</td>" +
-          "<td>" + (r.is_sufficient === undefined ? "—" : (r.is_sufficient ? "充分" : "不足")) + "</td>" +
+        return '<tr><td class="narrow num">' + (i + 1) + "</td>" +
+          '<td class="narrow num">' + esc(r.academic === undefined ? "—" : r.academic) + "</td>" +
+          '<td class="narrow num">' + esc(r.web === undefined ? "—" : r.web) + "</td>" +
+          '<td class="narrow num">' + esc(r.local === undefined ? "—" : r.local) + "</td>" +
+          '<td class="narrow">' + (r.is_sufficient === undefined ? "—" : (r.is_sufficient ? "充分" : "不足")) + "</td>" +
           "<td>" + (r.query_rewrite ? esc(r.query_rewrite) : "—") + "</td></tr>";
-      }).join("") + "</tbody></table></div>";
+      }).join("") + "</tbody></table></div></div>";
   }
   return html;
 }
 
-/* ============================================================
-   10. 面板：证据溯源
-   ============================================================ */
 function paneEvidence(d) {
   const trace = d.trace || [];
   if (!trace.length) {
-    return '<div class="state"><div class="big">无证据登记</div>本次运行没有 evidence_registered 事件</div>';
+    return '<div class="empty-box"><div class="empty-title">无登记证据</div><div class="empty-desc">本次运行未产生 evidence_registered 审计事件</div></div>';
   }
-  return '<div class="section-label">证据溯源链<small>审计事件摘要，原文以业务库为准</small></div>' +
+  return '<div class="sec-block"><div class="sec-head"><h2>证据溯源核验表</h2><span class="sec-sub">覆盖来源登记、核验状态与声明归属关系</span></div>' +
     '<div class="table-wrap"><table><thead><tr>' +
-      '<th class="narrow">#</th><th>证据 ID</th><th>来源 ID</th><th>来源类型</th>' +
-      '<th>核验状态</th><th>关联声明</th><th>归属任务</th>' +
+      '<th class="narrow">#</th><th class="narrow">证据 ID</th><th class="narrow">来源 ID</th><th class="narrow">来源通道</th>' +
+      '<th class="narrow">核验状态</th><th class="narrow">关联声明</th><th class="narrow">归属任务</th>' +
     "</tr></thead><tbody>" +
     trace.map(function (t, i) {
       return "<tr>" +
         '<td class="narrow num">' + (i + 1) + "</td>" +
-        '<td class="mono">' + esc(t.evidence_id || "—") + "</td>" +
-        '<td class="mono">' + esc(t.source_id || "—") + "</td>" +
-        "<td>" + esc(t.source_type || "—") + "</td>" +
-        "<td>" + tagHtml(t.verification_status || "UNKNOWN") + "</td>" +
-        '<td class="mono">' + esc(t.claim_id || "—") + "</td>" +
-        '<td class="mono">' + esc(t.task_id || "—") + "</td>" +
+        '<td class="narrow mono">' + esc(t.evidence_id || "—") + "</td>" +
+        '<td class="narrow mono">' + esc(t.source_id || "—") + "</td>" +
+        '<td class="narrow">' + esc(t.source_type || "—") + "</td>" +
+        '<td class="narrow">' + badgeHtml(t.verification_status || "UNKNOWN") + "</td>" +
+        '<td class="narrow mono">' + esc(t.claim_id || "—") + "</td>" +
+        '<td class="narrow mono">' + esc(t.task_id || "—") + "</td>" +
       "</tr>";
-    }).join("") + "</tbody></table></div>";
-}
-
-/* ============================================================
-   11. 面板：事件流
-   ============================================================ */
-function paneEvents(d) {
-  const events = d.events || [];
-  if (!events.length) return '<div class="state"><div class="big">无事件</div>本次运行没有审计事件</div>';
-
-  const nodes = Array.from(new Set(events.map(function (e) { return String(e.node || "(无节点)"); }))).sort();
-  const types = Array.from(new Set(events.map(function (e) { return String(e.event_type || ""); }))).sort();
-
-  const opts = function (arr, cur, all) {
-    return '<option value="">' + all + "</option>" + arr.map(function (v) {
-      return '<option value="' + esc(v) + '"' + (cur === v ? " selected" : "") + ">" + esc(v) + "</option>";
-    }).join("");
-  };
-
-  /* 只给异常事件着色与打标，成功事件不重复占用视觉带宽 */
-  const rows = filteredEvents(d).map(function (e) {
-    const bad = String(e.status).toUpperCase() === "FAILED";
-    const errText = e.error
-      ? (typeof e.error === "object" ? (e.error.type || "") + " " + (e.error.message || "") : String(e.error))
-      : "";
-    return '<tr class="' + (bad ? "row-bad" : "") + '">' +
-      '<td class="narrow mono">' + esc(fmtClock(e.timestamp)) + "</td>" +
-      '<td class="narrow"><span class="nodedot" style="background:' + nodeColor(e.node) + '"></span>' +
-        esc(e.node || "—") + "</td>" +
-      '<td class="narrow mono">' + (bad ? '<span class="failmark">✕</span>' : "") + esc(e.event_type) + "</td>" +
-      '<td class="narrow mono">' + esc(e.task_id || "—") + "</td>" +
-      '<td class="num narrow">' + esc(e.duration_ms ? fmtDur(e.duration_ms) : "—") + "</td>" +
-      "<td>" + (errText ? '<span class="errtxt">' + esc(truncate(errText, 70)) + "</span><br>" : "") +
-        '<span style="color:var(--ink-2)">' + esc(truncate(metaSummary(e.metadata) || "—", 110)) + "</span>" +
-      "</td>" +
-    "</tr>";
-  }).join("");
-
-  const shown = filteredEvents(d).length;
-
-  return '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:11px;align-items:center">' +
-      '<input id="evt-kw" class="btn" style="width:200px;height:30px;text-align:left;font-weight:400" ' +
-        'type="search" placeholder="搜索事件内容 / metadata" value="' + esc(state.evtFilter.kw) + '">' +
-      '<select id="evt-node" class="btn">' + opts(nodes, state.evtFilter.node, "全部节点") + "</select>" +
-      '<select id="evt-type" class="btn">' + opts(types, state.evtFilter.type, "全部事件类型") + "</select>" +
-      '<button type="button" class="btn" id="evt-reset">重置筛选</button>' +
-      '<span style="margin-left:auto;font-size:11.5px;color:var(--ink-3)" class="num">' +
-        shown + " / " + events.length + " 条</span>" +
-    "</div>" +
-    '<div class="table-wrap"><table><thead><tr>' +
-      '<th class="narrow">时刻</th><th class="narrow">节点</th><th class="narrow">事件类型</th>' +
-      '<th class="narrow">任务</th><th class="narrow">耗时</th><th>摘要</th>' +
-    "</tr></thead><tbody>" + (rows || '<tr><td colspan="6" style="padding:24px;text-align:center;color:var(--ink-3)">无匹配事件</td></tr>') +
-    "</tbody></table></div>";
+    }).join("") + "</tbody></table></div></div>";
 }
 
 function filteredEvents(d) {
   const f = state.evtFilter;
   const kw = f.kw.trim().toLowerCase();
   return (d.events || []).filter(function (e) {
-    if (f.node && String(e.node || "(无节点)") !== f.node) return false;
+    if (f.node && String(e.node || "(未归属)") !== f.node) return false;
     if (f.type && String(e.event_type) !== f.type) return false;
     if (!kw) return true;
     const hay = [e.event_type, e.node, e.task_id, metaSummary(e.metadata),
-                 typeof e.error === "object" ? JSON.stringify(e.error) : String(e.error || "")]
-      .join(" ").toLowerCase();
+      typeof e.error === "object" ? JSON.stringify(e.error) : String(e.error || "")].join(" ").toLowerCase();
     return hay.indexOf(kw) >= 0;
   });
+}
+
+function paneEvents(d) {
+  const events = d.events || [];
+  if (!events.length) return '<div class="empty-box"><div class="empty-title">无事件记录</div><div class="empty-desc">本次运行未产生 JSONL 审计事件</div></div>';
+
+  const nodes = Array.from(new Set(events.map(function (e) { return String(e.node || "(未归属)"); }))).sort();
+  const types = Array.from(new Set(events.map(function (e) { return String(e.event_type || ""); }))).sort();
+  const opts = function (arr, cur, all) {
+    return '<option value="">' + all + "</option>" + arr.map(function (v) {
+      return '<option value="' + esc(v) + '"' + (cur === v ? " selected" : "") + ">" + esc(v) + "</option>";
+    }).join("");
+  };
+
+  const shown = filteredEvents(d);
+  const pulse = state.evtFocusPulse ? " is-focused" : "";
+  state.evtFocusPulse = false;
+
+  const rows = shown.map(function (e) {
+    const bad = String(e.status).toUpperCase() === "FAILED";
+    const errText = e.error
+      ? (typeof e.error === "object" ? (e.error.type || "") + " " + (e.error.message || "") : String(e.error))
+      : "";
+    return '<tr class="' + (bad ? "row-bad" : "") + '">' +
+      '<td class="narrow mono">' + esc(fmtClock(e.timestamp)) + "</td>" +
+      '<td class="narrow"><span class="node-swatch" style="background:' + nodeColor(e.node) + '"></span>' + esc(e.node || "—") + "</td>" +
+      '<td class="narrow mono">' + esc(e.event_type) + "</td>" +
+      '<td class="narrow mono">' + esc(e.task_id || "—") + "</td>" +
+      '<td class="narrow num mono">' + esc(e.duration_ms ? fmtDur(e.duration_ms) : "—") + "</td>" +
+      '<td class="snippet-cell">' + (errText ? '<div class="err-inline">' + esc(truncate(errText, 84)) + "</div>" : "") +
+        '<span style="color:var(--ink-2)">' + esc(truncate(metaSummary(e.metadata) || "—", 120)) + "</span></td>" +
+    "</tr>";
+  }).join("");
+
+  return '<div class="sec-block">' +
+    '<div class="sec-head"><h2>原始审计事件流</h2><span class="sec-sub">异常事件以铜铬浅底标示，可按节点与类型组合过滤</span></div>' +
+    '<div class="toolbar' + pulse + '">' +
+      '<input id="evt-kw" class="ctrl-input" style="width:220px" type="search" placeholder="筛选事件内容或 metadata" value="' + esc(state.evtFilter.kw) + '">' +
+      '<select id="evt-node" class="ctrl-select" aria-label="按节点筛选">' + opts(nodes, state.evtFilter.node, "全部节点") + "</select>" +
+      '<select id="evt-type" class="ctrl-select" aria-label="按事件类型筛选">' + opts(types, state.evtFilter.type, "全部事件类型") + "</select>" +
+      '<button type="button" class="btn" id="evt-reset">重置筛选</button>' +
+      '<span class="toolbar-count num">' + shown.length + " / " + events.length + " 条</span>" +
+    "</div>" +
+    '<div class="table-wrap"><table><thead><tr>' +
+      '<th class="narrow">时刻</th><th class="narrow">节点</th><th class="narrow">事件类型</th>' +
+      '<th class="narrow">任务</th><th class="narrow">耗时</th><th>事件摘要</th>' +
+    "</tr></thead><tbody>" + (rows || '<tr><td colspan="6" style="padding:24px;text-align:center;color:var(--ink-3)">无匹配事件，可点击上方重置筛选</td></tr>') +
+    "</tbody></table></div></div>";
 }
 
 function bindEvents(d) {
@@ -1647,75 +2834,704 @@ function bindEvents(d) {
   const reset = document.getElementById("evt-reset");
   const host = document.getElementById("panes");
   if (!host) return;
-
   const rerender = function () {
-    host.innerHTML = '<div class="pane on">' + paneEvents(d) + "</div>";
+    host.innerHTML = paneEvents(d);
     bindEvents(d);
     const again = document.getElementById("evt-kw");
-    if (again) { again.focus(); again.setSelectionRange(again.value.length, again.value.length); }
+    if (again && document.activeElement === kw) {
+      again.focus();
+      again.setSelectionRange(again.value.length, again.value.length);
+    }
   };
-
   if (kw) kw.addEventListener("input", function () { state.evtFilter.kw = kw.value; rerender(); });
   if (nodeSel) nodeSel.addEventListener("change", function () { state.evtFilter.node = nodeSel.value; rerender(); });
   if (typeSel) typeSel.addEventListener("change", function () { state.evtFilter.type = typeSel.value; rerender(); });
-  if (reset) reset.addEventListener("click", function () {
-    state.evtFilter = { node: "", type: "", kw: "" };
-    rerender();
-  });
+  if (reset) reset.addEventListener("click", function () { state.evtFilter = { node: "", type: "", kw: "" }; rerender(); });
 }
 
 /* ============================================================
-   12. 事件绑定与启动
+   8. 双库治理工作区（三段贯通 + 首屏 CLI 治理条 + 版本替代链 + 精密标尺）
    ============================================================ */
+const kbState = {
+  view: "runs",
+  loaded: false,
+  demo: false,
+  filter: "",
+  keyword: "",
+  subTab: "card",
+  selectedCardId: "",
+  data: null,
+};
+
+function sampleDualKbData() {
+  const now = new Date();
+  const daysAgo = function (d) { return new Date(now.getTime() - d * 86400000).toISOString(); };
+  const daysLater = function (d) { return new Date(now.getTime() + d * 86400000).toISOString(); };
+  return {
+    enabled: true,
+    stats: {
+      total_cards: 4,
+      pending_conflicts: 1,
+      cards_by_status: { STAGING: 1, PROMOTED: 1, CONFLICT_PENDING: 1, SUPERSEDED: 1 },
+    },
+    thresholds: {
+      min_hits: 5, min_sources: 3, min_confidence: 0.85,
+      golden_cover: 0.88, staging_dedup: 0.90, source_sim: 0.75, ttl_days: 60,
+    },
+    cards: [
+      {
+        card_id: "c9b1e4d03a21",
+        standardized_query: "内压圆筒设计壁厚计算与腐蚀裕量取值（GB/T 150.3-2024）",
+        atomic_conclusion: "依据 GB/T 150.3-2024，内压圆筒名义壁厚需在计算厚度基础上叠加腐蚀裕量 C2 与钢板厚度负偏差 C1，并采用新版高温许用应力表校核。",
+        domain_tags: ["压力容器", "化工管道", "GB/T 150.3"],
+        boundary_conditions: [
+          { parameter: "遵循标准", value_range: "GB/T 150.3-2024", metric_key: "standard_code", standard_code: "GB/T 150.3-2024" },
+          { parameter: "设计压力", value_range: "0.1 MPa ~ 35 MPa", metric_key: "pressure_mpa", min_val: 0.1, max_val: 35, unit: "MPa" },
+          { parameter: "设计温度", value_range: "-20°C ~ 450°C", metric_key: "temperature_c", min_val: -20, max_val: 450, unit: "°C" },
+        ],
+        citations: [
+          { source_id: "s-gb-2024", domain: "gb688.cn", source_type: "official_standard", published_date: "2024", snippet: "GB/T 150.3-2024 规定内压圆筒名义厚度应计入腐蚀裕量 C2 与钢板负偏差 C1。" },
+          { source_id: "s-asme-01", domain: "asme.org", source_type: "official_standard", published_date: "2023", snippet: "ASME BPVC VIII-1 UG-27 requires corrosion allowance addition on calculated shell thickness." },
+          { source_id: "s-nb-02", domain: "std.samr.gov.cn", source_type: "official_standard", published_date: "2024", snippet: "新版压力容器规范同步更新了奥氏体不锈钢在高温下的许用应力数值表。" },
+        ],
+        confidence_score: 1.0, independent_source_count: 3, status: "PROMOTED",
+        hit_count: 14, negative_feedback: 0,
+        created_at: daysAgo(25), expires_at: daysLater(35), promoted_at: daysAgo(4), promoted_by: "材料审核组",
+        valid_from: daysAgo(25), valid_until: "", supersedes_card_id: "a102f8b91e04",
+        origin_run_id: "demo-run-001", origin_claim_id: "c2",
+        linked_cards: [
+          { card_id: "7f7768a02fa8", standardized_query: "316L 不锈钢在含氯离子水溶液中的点蚀临界温度", shared_key: "化工管道", status: "STAGING" },
+        ],
+      },
+      {
+        card_id: "7f7768a02fa8",
+        standardized_query: "316L 不锈钢在含氯离子水溶液中的点蚀临界温度",
+        atomic_conclusion: "在氯离子浓度低于 500 ppm 的中性水溶液中，316L 于 20°C ~ 80°C 区间点蚀风险较低；温度超过 80°C 且氯离子升高时需校核应力腐蚀开裂并考虑升级 2205 双相钢。",
+        domain_tags: ["316L不锈钢", "点蚀", "化工管道"],
+        boundary_conditions: [
+          { parameter: "工作温度", value_range: "20°C ~ 80°C", metric_key: "temperature_c", min_val: 20, max_val: 80, unit: "°C" },
+          { parameter: "氯离子浓度", value_range: "<= 500 ppm", metric_key: "concentration_ppm", min_val: null, max_val: 500, unit: "ppm" },
+        ],
+        citations: [
+          { source_id: "s-arxiv-01", domain: "arxiv.org", source_type: "academic", published_date: "2024", snippet: "Experimental measurements confirm 316L exhibits stable passivity below 80C when chloride remains under 500 ppm." },
+          { source_id: "s-sd-02", domain: "sciencedirect.com", source_type: "academic", published_date: "2023", snippet: "Electrochemical tests indicate localized pitting initiates rapidly when operating temperature exceeds 80C in chloride media." },
+          { source_id: "s-hand-03", domain: "corrosion-handbook.org", source_type: "web", published_date: "2024", snippet: "石化冷却水换热器统计显示，含氯介质低于 500 mg/L 且温度不超过 80°C 时 316L 服役稳定。" },
+        ],
+        confidence_score: 0.96, independent_source_count: 3, status: "STAGING",
+        hit_count: 7, negative_feedback: 0,
+        created_at: daysAgo(12), expires_at: daysLater(48), valid_from: daysAgo(12), valid_until: "",
+        supersedes_card_id: "", origin_run_id: "demo-run-001", origin_claim_id: "c1",
+        linked_cards: [
+          { card_id: "c9b1e4d03a21", standardized_query: "内压圆筒设计壁厚计算与腐蚀裕量取值（GB/T 150.3-2024）", shared_key: "化工管道", status: "PROMOTED" },
+        ],
+      },
+      {
+        card_id: "e512d0f77b33",
+        standardized_query: "Q345R 低温容器在 -20°C 下焊缝冲击吸收能量下限",
+        atomic_conclusion: "存量调研记录冲击功下限为 27 J，而新调研引文指出按最新低温工况要求应不低于 34 J，已触发冲突熔断暂停召回，待专家人工裁决。",
+        domain_tags: ["Q345R碳钢", "焊接工艺", "低温韧性"],
+        boundary_conditions: [
+          { parameter: "工作温度", value_range: "-20°C", metric_key: "temperature_c", min_val: -20, max_val: -20, unit: "°C" },
+          { parameter: "遵循标准", value_range: "NB/T 47014-2023", metric_key: "standard_code", standard_code: "NB/T 47014-2023" },
+        ],
+        citations: [
+          { source_id: "s-weld-01", domain: "ieee.org", source_type: "academic", published_date: "2023", snippet: "Charpy V-notch impact energy for Q345R weld metal at -20C requires at least 34 J average." },
+          { source_id: "s-weld-02", domain: "vessel-tech.org", source_type: "web", published_date: "2022", snippet: "早期企业内控文件对部分中厚板 Q345R 给出 27 J 冲击功最低接受值。" },
+        ],
+        confidence_score: 0.89, independent_source_count: 2, status: "CONFLICT_PENDING",
+        hit_count: 3, negative_feedback: 0,
+        created_at: daysAgo(6), expires_at: daysLater(54), valid_from: daysAgo(6), valid_until: "",
+        supersedes_card_id: "", origin_run_id: "run-sim-8891", origin_claim_id: "c5",
+        linked_cards: [],
+      },
+      {
+        card_id: "a102f8b91e04",
+        standardized_query: "内压圆筒设计壁厚计算与许用应力取值（GB/T 150.3-2011）",
+        atomic_conclusion: "按 GB/T 150.3-2011 旧版许用应力表计算内压圆筒设计壁厚（已被 2024 版自动替代，仅保留审计记录，不参与线上召回）。",
+        domain_tags: ["压力容器", "GB/T 150.3"],
+        boundary_conditions: [
+          { parameter: "遵循标准", value_range: "GB/T 150.3-2011", metric_key: "standard_code", standard_code: "GB/T 150.3-2011" },
+        ],
+        citations: [
+          { source_id: "s-gb-2011", domain: "gb688.cn", source_type: "official_standard", published_date: "2011", snippet: "GB/T 150.3-2011 内压圆筒计算壁厚规定与旧版许用应力附表。" },
+        ],
+        confidence_score: 0.92, independent_source_count: 2, status: "SUPERSEDED",
+        hit_count: 4, negative_feedback: 0,
+        created_at: daysAgo(90), expires_at: daysAgo(10), valid_from: daysAgo(90), valid_until: daysAgo(25),
+        supersedes_card_id: "", origin_run_id: "run-hist-019", origin_claim_id: "c9",
+        linked_cards: [],
+      },
+    ],
+    promotion_candidates: [
+      { card_id: "7f7768a02fa8", standardized_query: "316L 不锈钢在含氯离子水溶液中的点蚀临界温度", hit_count: 7, independent_source_count: 3, confidence_score: 0.96 },
+    ],
+    pending_conflicts: [
+      { id: 1, card_id: "e512d0f77b33", standardized_query: "Q345R 低温容器在 -20°C 下焊缝冲击吸收能量下限", reason: "新调研结论（34 J）与存量卡片（27 J）在同代标准下数值冲突", created_at: daysAgo(1) },
+    ],
+    aliases: [
+      { id: 1, alias_query: "316L 氯离子腐蚀速率限制", golden_doc_id: "GB_T_150_3_2024.md::parent_2", created_at: daysAgo(3) },
+      { id: 2, alias_query: "不锈钢容器水压试验系数", golden_doc_id: "GB_T_150_4_2024.md::parent_1", created_at: daysAgo(5) },
+    ],
+  };
+}
+
+const KB_FILTERS = [
+  { key: "", label: "全部" },
+  { key: "STAGING", label: "动态池" },
+  { key: "PROMOTED", label: "已晋升" },
+  { key: "CONFLICT_PENDING", label: "冲突熔断" },
+  { key: "SUPERSEDED", label: "已替代" },
+  { key: "CANDIDATE", label: "待晋升" },
+];
+
+async function loadDualKb() {
+  try {
+    const res = await api("/api/dualkb/overview");
+    if (res && Array.isArray(res.cards) && res.cards.length > 0) {
+      kbState.data = res;
+      kbState.demo = false;
+    } else {
+      kbState.data = sampleDualKbData();
+      kbState.demo = true;
+    }
+  } catch (err) {
+    kbState.data = sampleDualKbData();
+    kbState.demo = true;
+  }
+  kbState.loaded = true;
+  setModePill("kb-mode-pill", kbState.demo, kbState.demo ? "工科示例数据（空库回退）" : "SQLite 元数据实时索引");
+  if (!kbState.selectedCardId && kbState.data.cards.length) {
+    /* 优先默认聚焦含版本替代链的卡片，无则选首卡 */
+    const withChain = kbState.data.cards.find(function (c) { return !!c.supersedes_card_id; });
+    kbState.selectedCardId = withChain ? withChain.card_id : kbState.data.cards[0].card_id;
+  }
+  renderDualKb();
+}
+
+function visibleKbCards() {
+  const data = kbState.data;
+  if (!data) return [];
+  const candIds = new Set((data.promotion_candidates || []).map(function (c) { return c.card_id; }));
+  const kw = (kbState.keyword || "").trim().toLowerCase();
+  return (data.cards || []).filter(function (c) {
+    if (kbState.filter === "CANDIDATE") {
+      if (!candIds.has(c.card_id)) return false;
+    } else if (kbState.filter && c.status !== kbState.filter) {
+      return false;
+    }
+    if (!kw) return true;
+    const hay = [
+      c.card_id, c.standardized_query, c.atomic_conclusion,
+      (c.domain_tags || []).join(" "),
+      (c.boundary_conditions || []).map(function (b) { return (b.parameter || "") + " " + (b.value_range || ""); }).join(" "),
+    ].join(" ").toLowerCase();
+    return hay.indexOf(kw) >= 0;
+  });
+}
+
+/* 精密工程工况边界标尺（9 档微刻度齿 + 垂直硬限位界桩 + 越界拦截说明） */
+function renderBoundaryGauge(b) {
+  if (b.standard_code) {
+    return '<span class="std-code-pill">' + ICONS.std + esc(b.standard_code) + "</span>";
+  }
+  if (b.min_val == null && b.max_val == null) {
+    return '<span style="color:var(--ink-3)">文本边界约束</span>';
+  }
+  const ticks = '<div class="gauge-ticks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>';
+  const hasMin = b.min_val != null;
+  const hasMax = b.max_val != null;
+  const unit = b.unit || "";
+
+  if (hasMin && hasMax && b.min_val === b.max_val) {
+    return '<div class="gauge-wrap">' +
+      '<div class="gauge-scale">' + ticks + '<span class="gauge-safe is-point" style="left:48%"></span></div>' +
+      '<div class="gauge-labels"><span>&lt; ' + esc(b.min_val + unit) + ' 拦截</span><strong>' + esc(b.min_val + unit) + ' 定点</strong><span>&gt; ' + esc(b.max_val + unit) + " 拦截</span></div>" +
+    "</div>";
+  }
+
+  let leftPct = 0, widthPct = 100, labelLeft = "", labelMid = "", labelRight = "";
+  if (hasMin && hasMax) {
+    const span = Math.max(b.max_val - b.min_val, 1);
+    const domainMin = b.min_val >= 0 ? Math.max(0, b.min_val - span * 0.3) : b.min_val - span * 0.3;
+    const domainMax = b.max_val + span * 0.3;
+    const total = Math.max(domainMax - domainMin, 1);
+    leftPct = Math.max(4, ((b.min_val - domainMin) / total) * 100);
+    widthPct = Math.min(96 - leftPct, Math.max(10, ((b.max_val - b.min_val) / total) * 100));
+    labelLeft = "下限 " + b.min_val + unit;
+    labelMid = "适用区间";
+    labelRight = "上限 " + b.max_val + unit;
+  } else if (hasMax && !hasMin) {
+    leftPct = 0;
+    widthPct = 62;
+    labelLeft = "0 " + unit;
+    labelMid = "≤ " + b.max_val + " " + unit;
+    labelRight = "> " + b.max_val + " 拦截";
+  } else {
+    leftPct = 38;
+    widthPct = 62;
+    labelLeft = "< " + b.min_val + " 拦截";
+    labelMid = "≥ " + b.min_val + " " + unit;
+    labelRight = "+∞";
+  }
+
+  return '<div class="gauge-wrap">' +
+    '<div class="gauge-scale">' + ticks +
+      '<span class="gauge-safe" style="left:' + leftPct.toFixed(1) + "%;width:" + widthPct.toFixed(1) + '%"></span>' +
+    "</div>" +
+    '<div class="gauge-labels"><span>' + esc(labelLeft) + "</span><strong>" + esc(labelMid) + "</strong><span>" + esc(labelRight) + "</span></div>" +
+  "</div>";
+}
+
+function cliCommandForCard(card, conflicts) {
+  if (card.status === "STAGING") {
+    return {
+      tag: "CLI 晋升写入口",
+      cmd: "python scripts/dual_kb_governance.py promote " + card.card_id + " --reviewer <审核人>",
+    };
+  }
+  if (card.status === "CONFLICT_PENDING") {
+    const cf = (conflicts || []).find(function (x) { return x.card_id === card.card_id; });
+    const cid = cf ? cf.id : "<conflict_id>";
+    return {
+      tag: "CLI 冲突裁决",
+      cmd: "python scripts/dual_kb_governance.py resolve " + cid + ' --keep --note "已核对最新标准"',
+    };
+  }
+  return {
+    tag: "CLI 治理审计",
+    cmd: "python scripts/dual_kb_governance.py stats --card " + card.card_id,
+  };
+}
+
+function renderDualKb() {
+  const data = kbState.data;
+  if (!data) return;
+  const by = (data.stats && data.stats.cards_by_status) || {};
+  const th = data.thresholds || {};
+  const stagingN = Number(by.STAGING) || 0;
+  const promotedN = Number(by.PROMOTED) || 0;
+  const conflictN = Number((data.pending_conflicts || []).length);
+  const supersededN = Number(by.SUPERSEDED) || 0;
+  const candN = Number((data.promotion_candidates || []).length);
+
+  const kpiHost = document.getElementById("kb-kpis");
+  if (kpiHost) {
+    kpiHost.innerHTML =
+      '<div class="metric-strip">' +
+        '<div class="metric-cell"><div class="metric-label">原子卡片总量</div><div class="metric-val">' + (data.stats.total_cards || 0) + '</div><div class="metric-note">冷热隔离双库索引</div></div>' +
+        '<div class="metric-cell"><div class="metric-label">Staging 动态池</div><div class="metric-val">' + stagingN + '</div><div class="metric-note">TTL ' + (th.ttl_days || 60) + " 天 · 准晋升 " + candN + " 张</div></div>" +
+        '<div class="metric-cell is-ok"><div class="metric-label">已晋升黄金卡</div><div class="metric-val">' + promotedN + '</div><div class="metric-note">人工审校写入 Golden KB</div></div>' +
+        '<div class="metric-cell ' + (conflictN ? "is-err" : "is-ok") + '"><div class="metric-label">待裁决冲突</div><div class="metric-val">' + conflictN + '</div><div class="metric-note">已熔断退出线上召回</div></div>' +
+        '<div class="metric-cell"><div class="metric-label">双时态已替代</div><div class="metric-val">' + supersededN + '</div><div class="metric-note">新版标准自动归档旧版</div></div>' +
+        '<div class="metric-cell"><div class="metric-label">写前准入红线</div><div class="metric-val">' + (th.min_confidence || 0.85) + '</div><div class="metric-note">指纹 ' + (th.source_sim || 0.75) + " · 反覆盖 " + (th.golden_cover || 0.88) + "</div></div>" +
+      "</div>";
+  }
+
+  const filterHost = document.getElementById("kb-filters");
+  if (filterHost) {
+    filterHost.innerHTML = KB_FILTERS.map(function (f) {
+      return '<button type="button" class="filter-tab' + (kbState.filter === f.key ? " on" : "") +
+        '" data-kb-filter="' + esc(f.key) + '">' + esc(f.label) + "</button>";
+    }).join("");
+  }
+
+  const list = visibleKbCards();
+  const cnt = document.getElementById("kb-count");
+  if (cnt) cnt.textContent = list.length + " / " + (data.cards || []).length + " 张";
+
+  const listHost = document.getElementById("kb-list");
+  if (listHost) {
+    if (!list.length) {
+      listHost.innerHTML = '<div class="empty-box"><div class="empty-title">无匹配卡片</div><div class="empty-desc">调整状态筛选或清空搜索词</div><button type="button" class="btn" data-clear-kb-filter="1">重置筛选</button></div>';
+    } else {
+      listHost.innerHTML = (kbState.demo ? '<div class="list-group-head"><span>工科基准示例卡片</span><span class="mono">' + list.length + "</span></div>" : "") +
+        list.map(function (c) {
+          const active = c.card_id === kbState.selectedCardId;
+          return '<button type="button" class="index-item' + (active ? " on" : "") + '" data-card="' + esc(c.card_id) + '">' +
+            '<div class="index-item-top"><span class="index-code">' + esc(c.card_id) + "</span>" + badgeHtml(c.status) + "</div>" +
+            '<div class="index-q">' + esc(c.standardized_query) + "</div>" +
+            '<div class="index-meta"><span>引用 ' + (c.hit_count || 0) + "</span><span>独立源 " + (c.independent_source_count || 0) +
+            "</span><span>校验率 " + Math.round((Number(c.confidence_score) || 0) * 100) + "%</span></div>" +
+          "</button>";
+        }).join("");
+    }
+  }
+
+  renderKbDetail();
+}
+
+function renderKbDetail() {
+  const host = document.getElementById("kb-detail");
+  const data = kbState.data;
+  if (!host || !data) return;
+
+  const cards = data.cards || [];
+  let card = cards.find(function (c) { return c.card_id === kbState.selectedCardId; });
+  if (!card && cards.length) {
+    card = cards[0];
+    kbState.selectedCardId = card.card_id;
+  }
+  if (!card) {
+    host.innerHTML = '<div class="empty-box"><div class="empty-title">暂无知识卡片</div><div class="empty-desc">完成多智能体调研后，符合准入标准的结论将异步沉淀至此</div></div>';
+    return;
+  }
+
+  const conflicts = data.pending_conflicts || [];
+  const aliases = data.aliases || [];
+  const cli = cliCommandForCard(card, conflicts);
+
+  const subTabs =
+    '<div class="tabs-bar" role="tablist">' +
+      '<button type="button" class="tab-btn' + (kbState.subTab === "card" ? " on" : "") + '" data-kb-tab="card" role="tab" aria-selected="' + (kbState.subTab === "card" ? "true" : "false") + '">规范详情与边界溯源</button>' +
+      '<button type="button" class="tab-btn' + (kbState.subTab === "conflicts" ? " on" : "") + '" data-kb-tab="conflicts" role="tab" aria-selected="' + (kbState.subTab === "conflicts" ? "true" : "false") + '">冲突裁决队列<span class="tab-count">' + conflicts.length + "</span></button>" +
+      '<button type="button" class="tab-btn' + (kbState.subTab === "aliases" ? " on" : "") + '" data-kb-tab="aliases" role="tab" aria-selected="' + (kbState.subTab === "aliases" ? "true" : "false") + '">Golden 术语别名<span class="tab-count">' + aliases.length + "</span></button>" +
+    "</div>";
+
+  let bodyHtml = "";
+  if (kbState.subTab === "conflicts") bodyHtml = renderKbConflictsPane(conflicts);
+  else if (kbState.subTab === "aliases") bodyHtml = renderKbAliasesPane(aliases);
+  else bodyHtml = renderKbCardPane(card, cards);
+
+  const headHtml =
+    '<div class="doc-head">' +
+      '<div class="doc-head-top"><h1>' + esc(card.standardized_query) + '</h1><div class="doc-head-badges">' + badgeHtml(card.status) + "</div></div>" +
+      '<div class="doc-meta-row">' +
+        '<span>卡片 ID <b class="mono">' + esc(card.card_id) + "</b></span>" +
+        '<span>逐字校验率 <b class="num">' + Math.round((Number(card.confidence_score) || 0) * 100) + "%</b></span>" +
+        '<span>独立信源簇 <b class="num">' + (card.independent_source_count || 0) + "</b></span>" +
+        '<span>报告引用 <b class="num">' + (card.hit_count || 0) + " 次</b></span>" +
+        "<span>生效起 <b>" + esc(fmtDate(card.valid_from || card.created_at)) + "</b></span>" +
+        (card.valid_until ? "<span>失效于 <b>" + esc(fmtDate(card.valid_until)) + "</b></span>" : "<span>TTL 至 <b>" + esc(fmtDate(card.expires_at)) + "</b></span>") +
+        (card.promoted_by ? "<span>晋升复核 <b>" + esc(card.promoted_by) + "</b></span>" : "") +
+        (card.origin_run_id ? '<span>溯源会话 <button type="button" class="btn btn-compact mono" data-jump-run="' + esc(card.origin_run_id) + '">' + esc(card.origin_run_id) + "</button></span>" : "") +
+      "</div>" +
+      '<div class="head-cli-strip">' +
+        '<div class="head-cli-left"><span class="head-cli-tag">' + esc(cli.tag) + '</span><code id="kb-cli-code">' + esc(cli.cmd) + "</code></div>" +
+        '<button type="button" class="cli-copy-btn" data-copy-cmd="' + esc(cli.cmd) + '">' + ICONS.copy + "<span>复制治理命令</span></button>" +
+      "</div>" +
+    "</div>";
+
+  host.innerHTML = headHtml + subTabs + '<div class="pane-body">' + bodyHtml + "</div>";
+}
+
+function formatVersionLabel(query) {
+  const s = String(query || "");
+  if (s.length <= 42) return s;
+  /* 优先完整保留末尾括号里的标准号与年份（如（GB/T 150.3-2011）） */
+  const m = s.match(/([（(][A-Za-z0-9/.\-\s]+[）)])$/);
+  if (m) {
+    const suffix = m[1];
+    const headBudget = Math.max(12, 38 - suffix.length);
+    return s.slice(0, headBudget) + "…" + suffix;
+  }
+  return truncate(s, 42);
+}
+
+function renderVersionChain(card, allCards) {
+  const prevCard = card.supersedes_card_id
+    ? allCards.find(function (c) { return c.card_id === card.supersedes_card_id; }) || { card_id: card.supersedes_card_id, standardized_query: "已归档旧版本" }
+    : null;
+  const nextCard = allCards.find(function (c) { return c.supersedes_card_id === card.card_id; }) || null;
+  if (!prevCard && !nextCard) return "";
+
+  let html = '<div class="version-chain" aria-label="双时态标准版本替代链"><span class="vc-label">双时态版本替代链</span>';
+  if (prevCard) {
+    html += '<div class="vc-node is-old"><button type="button" class="vc-link mono" data-jump-card="' + esc(prevCard.card_id) + '">' + esc(prevCard.card_id) + "</button><span>" + esc(formatVersionLabel(prevCard.standardized_query)) + "</span></div>" +
+      '<span class="vc-arrow">' + ICONS.arrow + "新标准自动替代</span>";
+  }
+  html += '<div class="vc-node ' + (nextCard ? "is-old" : "is-current") + '"><span class="mono">' + esc(card.card_id) + "</span><span>当前审校版本</span></div>";
+  if (nextCard) {
+    html += '<span class="vc-arrow">' + ICONS.arrow + "已被新版替代</span>" +
+      '<div class="vc-node is-current"><button type="button" class="vc-link mono" data-jump-card="' + esc(nextCard.card_id) + '">' + esc(nextCard.card_id) + "</button><span>" + esc(formatVersionLabel(nextCard.standardized_query)) + "</span></div>";
+  }
+  html += "</div>";
+  return html;
+}
+
+function renderKbCardPane(card, allCards) {
+  const versionHtml = renderVersionChain(card, allCards);
+
+  const bounds = card.boundary_conditions || [];
+  const boundRows = bounds.map(function (b) {
+    return "<tr>" +
+      "<td><strong>" + esc(b.parameter || "") + "</strong></td>" +
+      "<td>" + esc(b.value_range || "") + "</td>" +
+      '<td class="mono narrow">' + esc(b.metric_key || "text") + "</td>" +
+      "<td>" + renderBoundaryGauge(b) + "</td>" +
+    "</tr>";
+  }).join("");
+
+  const cits = card.citations || [];
+  const citRows = cits.map(function (c, i) {
+    return "<tr>" +
+      '<td class="narrow num">' + (i + 1) + "</td>" +
+      '<td class="mono narrow">' + esc(c.domain || "") + "</td>" +
+      '<td class="narrow">' + esc(c.source_type || "web") + "</td>" +
+      '<td class="narrow num">' + esc(c.published_date || "未知") + "</td>" +
+      '<td class="snippet-cell">' + esc(c.snippet || "") + "</td>" +
+    "</tr>";
+  }).join("");
+
+  const linked = card.linked_cards || [];
+  const linkedHtml = linked.length
+    ? '<div class="adj-list">' + linked.map(function (lk) {
+        return '<button type="button" class="adj-row" data-jump-card="' + esc(lk.card_id) + '">' +
+          '<span class="adj-title">' + ICONS.link + '<strong class="mono">' + esc(lk.card_id) + "</strong><span>" + esc(lk.standardized_query) + "</span></span>" +
+          '<span class="adj-meta"><span>共享实体：' + esc(lk.shared_key) + "</span>" + (lk.status ? badgeHtml(lk.status) : "") + "</span>" +
+        "</button>";
+      }).join("") + "</div>"
+    : '<div style="color:var(--ink-3);font-size:var(--text-sm)">暂无 1-hop 共享实体关联卡片</div>';
+
+  const tags = (card.domain_tags || []).map(function (t) {
+    return '<span class="domain-chip">' + esc(t) + "</span>";
+  }).join("");
+
+  return versionHtml +
+    '<div class="sec-block">' +
+      '<div class="sec-head"><h2>原子工程结论</h2><span class="sec-sub">经逐字引文校验与防污染漏斗审核</span></div>' +
+      '<div class="conclusion-box">' +
+        '<p class="conclusion-text">' + esc(card.atomic_conclusion) + "</p>" +
+        '<div class="tag-line"><span>领域标签</span>' + (tags || "<span>未标注</span>") + "</div>" +
+      "</div>" +
+    "</div>" +
+    '<div class="sec-block">' +
+      '<div class="sec-head"><h2>结构化工况边界与硬过滤刻度</h2><span class="sec-sub">读路径 Conditional Gate 按归一化区间直接拦截越界召回</span></div>' +
+      '<div class="table-wrap"><table><thead><tr><th>工况参数</th><th>原始适用范围</th><th class="narrow">物理量标识</th><th>精密工程标尺与适用区间</th></tr></thead><tbody>' +
+      (boundRows || '<tr><td colspan="4" style="color:var(--ink-3)">未标注结构化边界</td></tr>') +
+      "</tbody></table></div>" +
+    "</div>" +
+    '<div class="sec-block">' +
+      '<div class="sec-head"><h2>独立信源与原文摘录</h2><span class="sec-sub">根域名归并、3-gram 指纹去重与权威权重核验</span></div>' +
+      '<div class="table-wrap"><table><thead><tr><th class="narrow">#</th><th class="narrow">根域名</th><th class="narrow">来源层级</th><th class="narrow">年份</th><th>原文逐字摘录</th></tr></thead><tbody>' +
+      (citRows || '<tr><td colspan="5" style="color:var(--ink-3)">无引文记录</td></tr>') +
+      "</tbody></table></div>" +
+    "</div>" +
+    '<div class="sec-block">' +
+      '<div class="sec-head"><h2>1-hop 共享实体邻接卡片</h2><span class="sec-sub">基于 SQLite card_links 邻接表自动维护</span></div>' +
+      linkedHtml +
+    "</div>";
+}
+
+function renderKbConflictsPane(conflicts) {
+  if (!conflicts.length) {
+    return '<div class="empty-box"><div class="empty-title">当前无待裁决冲突</div><div class="empty-desc">所有存量卡片均未触发 Stage 3 冲突熔断</div></div>';
+  }
+  return '<div class="sec-block">' +
+    '<div class="sec-head"><h2>待人工裁决冲突队列</h2><span class="sec-sub">冲突卡片已自动退出线上召回，待专家核对后通过 CLI 裁决</span></div>' +
+    '<div class="table-wrap"><table><thead><tr><th class="narrow">冲突 ID</th><th class="narrow">卡片 ID</th><th>标准化问题</th><th>冲突说明</th><th class="narrow">触发时间</th></tr></thead><tbody>' +
+    conflicts.map(function (cf) {
+      return '<tr class="row-bad">' +
+        '<td class="narrow num">' + esc(cf.id) + "</td>" +
+        '<td class="narrow"><button type="button" class="btn btn-compact mono" data-jump-card="' + esc(cf.card_id) + '">' + esc(cf.card_id) + "</button></td>" +
+        "<td>" + esc(cf.standardized_query || "") + "</td>" +
+        '<td class="snippet-cell">' + esc(cf.reason || "") + "</td>" +
+        '<td class="narrow num">' + esc(fmtDate(cf.created_at)) + "</td>" +
+      "</tr>";
+    }).join("") +
+    "</tbody></table></div></div>";
+}
+
+function renderKbAliasesPane(aliases) {
+  if (!aliases.length) {
+    return '<div class="empty-box"><div class="empty-title">暂无术语别名映射</div><div class="empty-desc">外部调研与 Golden KB 相似度高于反覆盖阈值时仅记映射不重复入池</div></div>';
+  }
+  return '<div class="sec-block">' +
+    '<div class="sec-head"><h2>Golden KB 反覆盖术语映射</h2><span class="sec-sub">避免外部调研重复覆盖权威冷库条目</span></div>' +
+    '<div class="table-wrap"><table><thead><tr><th class="narrow">#</th><th>外部调研子问题</th><th>命中的 Golden 文档切片</th><th class="narrow">记录时间</th></tr></thead><tbody>' +
+    aliases.map(function (a, i) {
+      return "<tr>" +
+        '<td class="narrow num">' + (i + 1) + "</td>" +
+        "<td>" + esc(a.alias_query || "") + "</td>" +
+        '<td class="mono">' + esc(a.golden_doc_id || "") + "</td>" +
+        '<td class="narrow num">' + esc(fmtDate(a.created_at)) + "</td>" +
+      "</tr>";
+    }).join("") +
+    "</tbody></table></div></div>";
+}
+
+/* ============================================================
+   9. 工作区切换、URL 深链同步与全局事件
+   ============================================================ */
+function switchWorkspace(view, skipHash) {
+  kbState.view = view === "dualkb" ? "dualkb" : "runs";
+  document.querySelectorAll("[data-view]").forEach(function (btn) {
+    const on = btn.getAttribute("data-view") === kbState.view;
+    btn.classList.toggle("on", on);
+    btn.setAttribute("aria-selected", on ? "true" : "false");
+  });
+  const wsRuns = document.getElementById("ws-runs");
+  const wsKb = document.getElementById("ws-dualkb");
+  if (wsRuns) wsRuns.classList.toggle("on", kbState.view === "runs");
+  if (wsKb) wsKb.classList.toggle("on", kbState.view === "dualkb");
+
+  if (!skipHash) {
+    if (kbState.view === "dualkb") {
+      if (location.hash !== "#dualkb") history.replaceState(null, "", "#dualkb");
+    } else if (state.currentId) {
+      if (location.hash !== "#/" + state.currentId) history.replaceState(null, "", "#/" + state.currentId);
+    }
+  }
+
+  if (kbState.view === "dualkb" && !kbState.loaded) loadDualKb();
+  else if (kbState.view === "dualkb") renderDualKb();
+}
+
 function bindGlobal() {
-  const list = document.getElementById("run-list");
-  if (list) {
-    list.addEventListener("click", function (e) {
+  document.querySelectorAll("[data-view]").forEach(function (btn) {
+    btn.addEventListener("click", function () { switchWorkspace(btn.getAttribute("data-view"), false); });
+  });
+
+  const runList = document.getElementById("run-list");
+  if (runList) {
+    runList.addEventListener("click", function (e) {
+      if (e.target.closest && e.target.closest("[data-clear-runs-filter]")) {
+        state.quick = "";
+        state.keyword = "";
+        const qi = document.getElementById("q-runs");
+        if (qi) qi.value = "";
+        renderQuickFilters();
+        renderRunList();
+        return;
+      }
       const item = e.target.closest ? e.target.closest("[data-run]") : null;
       if (!item) return;
       const id = item.getAttribute("data-run");
-      if (id && id !== state.currentId) selectRun(id);
+      if (id && id !== state.currentId) selectRun(id, false);
     });
   }
 
-  const filters = document.getElementById("quick-filters");
-  if (filters) {
-    filters.addEventListener("click", function (e) {
-      const chip = e.target.closest ? e.target.closest("[data-quick]") : null;
-      if (!chip) return;
-      state.quick = chip.getAttribute("data-quick") || "";
+  const qf = document.getElementById("quick-filters");
+  if (qf) {
+    qf.addEventListener("click", function (e) {
+      const btn = e.target.closest ? e.target.closest("[data-quick]") : null;
+      if (!btn) return;
+      state.quick = btn.getAttribute("data-quick") || "";
       renderQuickFilters();
       renderRunList();
     });
   }
 
-  const search = document.getElementById("q");
-  if (search) {
-    search.addEventListener("input", function () { state.keyword = search.value; renderRunList(); });
+  const qRuns = document.getElementById("q-runs");
+  if (qRuns) {
+    qRuns.addEventListener("input", function () {
+      state.keyword = qRuns.value;
+      renderRunList();
+    });
   }
 
-  const sel = document.getElementById("status-filter");
-  if (sel) {
-    sel.addEventListener("change", function () {
-      state.quick = sel.value;
-      renderQuickFilters();
-      renderRunList();
+  const kbFilters = document.getElementById("kb-filters");
+  if (kbFilters) {
+    kbFilters.addEventListener("click", function (e) {
+      const btn = e.target.closest ? e.target.closest("[data-kb-filter]") : null;
+      if (!btn) return;
+      kbState.filter = btn.getAttribute("data-kb-filter") || "";
+      renderDualKb();
+    });
+  }
+
+  const qKb = document.getElementById("q-kb");
+  if (qKb) {
+    qKb.addEventListener("input", function () {
+      kbState.keyword = qKb.value;
+      renderDualKb();
+    });
+  }
+
+  const kbList = document.getElementById("kb-list");
+  if (kbList) {
+    kbList.addEventListener("click", function (e) {
+      if (e.target.closest && e.target.closest("[data-clear-kb-filter]")) {
+        kbState.filter = "";
+        kbState.keyword = "";
+        if (qKb) qKb.value = "";
+        renderDualKb();
+        return;
+      }
+      const item = e.target.closest ? e.target.closest("[data-card]") : null;
+      if (!item) return;
+      kbState.selectedCardId = item.getAttribute("data-card") || "";
+      kbState.subTab = "card";
+      renderDualKb();
+    });
+  }
+
+  const kbDetail = document.getElementById("kb-detail");
+  if (kbDetail) {
+    kbDetail.addEventListener("click", function (e) {
+      const tab = e.target.closest ? e.target.closest("[data-kb-tab]") : null;
+      if (tab) {
+        kbState.subTab = tab.getAttribute("data-kb-tab") || "card";
+        renderKbDetail();
+        return;
+      }
+      const jumpCard = e.target.closest ? e.target.closest("[data-jump-card]") : null;
+      if (jumpCard) {
+        kbState.selectedCardId = jumpCard.getAttribute("data-jump-card") || "";
+        kbState.subTab = "card";
+        renderDualKb();
+        return;
+      }
+      const jumpRun = e.target.closest ? e.target.closest("[data-jump-run]") : null;
+      if (jumpRun) {
+        const rid = jumpRun.getAttribute("data-jump-run") || "";
+        if (rid && state.runs.some(function (r) { return r.run_id === rid; })) {
+          switchWorkspace("runs", false);
+          selectRun(rid, false);
+        }
+        return;
+      }
+      const copyBtn = e.target.closest ? e.target.closest("[data-copy-cmd]") : null;
+      if (copyBtn) {
+        const cmd = copyBtn.getAttribute("data-copy-cmd") || "";
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(cmd).catch(function () {});
+        }
+        const label = copyBtn.querySelector("span");
+        if (label) label.textContent = "已复制";
+        setTimeout(function () { if (label) label.textContent = "复制治理命令"; }, 1400);
+      }
     });
   }
 
   const refresh = document.getElementById("btn-refresh");
-  if (refresh) refresh.addEventListener("click", function () { loadRuns(); });
+  if (refresh) {
+    refresh.addEventListener("click", async function () {
+      refresh.disabled = true;
+      try {
+        await Promise.all([loadRuns(), loadDualKb()]);
+      } finally {
+        refresh.disabled = false;
+      }
+    });
+  }
 
   window.addEventListener("hashchange", function () {
-    const id = (location.hash || "").replace(/^#\/?/, "");
-    if (id && id !== state.currentId) selectRun(id);
+    const raw = (location.hash || "").replace(/^#\/?/, "");
+    if (raw.toLowerCase().indexOf("dualkb") === 0) {
+      switchWorkspace("dualkb", true);
+    } else if (raw && raw !== state.currentId) {
+      switchWorkspace("runs", true);
+      selectRun(raw, true);
+    }
+  });
+
+  let lastCompact = window.innerWidth <= 640;
+  window.addEventListener("resize", function () {
+    const nowCompact = window.innerWidth <= 640;
+    if (nowCompact !== lastCompact) {
+      lastCompact = nowCompact;
+      if (state.tab === "dag" && state.detail) renderPane();
+    }
   });
 }
 
 document.addEventListener("DOMContentLoaded", function () {
-  renderQuickFilters();
   bindGlobal();
+  if ((location.hash || "").toLowerCase().indexOf("dualkb") >= 0) {
+    switchWorkspace("dualkb", true);
+  }
   loadRuns();
+  loadDualKb();
 });
 </script>
 </body>

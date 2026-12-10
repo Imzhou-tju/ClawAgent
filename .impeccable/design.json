@@ -1,0 +1,780 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-10T22:53:30+08:00",
+  "title": "Design System: 智研枢 · KnowBase-Agent",
+  "extensions": {
+    "colorMeta": {
+      "prussian-rail": {
+        "role": "primary",
+        "displayName": "深普鲁士工程蓝（导轨底 / 强横线）",
+        "canonical": "#162e4d",
+        "tonalRamp": [
+          "oklch(18% 0.045 252)",
+          "oklch(29% 0.068 252)",
+          "oklch(40% 0.075 252)",
+          "oklch(52% 0.072 252)",
+          "oklch(65% 0.060 252)",
+          "oklch(78% 0.042 252)",
+          "oklch(89% 0.022 252)",
+          "oklch(96% 0.008 252)"
+        ]
+      },
+      "prussian-rail-hover": {
+        "role": "primary",
+        "displayName": "普鲁士蓝悬停态",
+        "canonical": "#1e3c63",
+        "tonalRamp": [
+          "oklch(20% 0.050 252)",
+          "oklch(34% 0.078 252)",
+          "oklch(45% 0.082 252)",
+          "oklch(56% 0.074 252)",
+          "oklch(68% 0.060 252)",
+          "oklch(80% 0.040 252)",
+          "oklch(90% 0.020 252)",
+          "oklch(96% 0.008 252)"
+        ]
+      },
+      "prussian-rail-active": {
+        "role": "primary",
+        "displayName": "普鲁士蓝选中态",
+        "canonical": "#244875",
+        "tonalRamp": [
+          "oklch(22% 0.055 252)",
+          "oklch(38% 0.088 252)",
+          "oklch(49% 0.088 252)",
+          "oklch(60% 0.078 252)",
+          "oklch(71% 0.060 252)",
+          "oklch(82% 0.038 252)",
+          "oklch(91% 0.018 252)",
+          "oklch(96% 0.007 252)"
+        ]
+      },
+      "prussian-rail-border": {
+        "role": "primary",
+        "displayName": "普鲁士导轨结构线",
+        "canonical": "#274870",
+        "tonalRamp": [
+          "oklch(21% 0.048 251)",
+          "oklch(39% 0.078 251)",
+          "oklch(49% 0.078 251)",
+          "oklch(60% 0.068 251)",
+          "oklch(71% 0.052 251)",
+          "oklch(82% 0.034 251)",
+          "oklch(91% 0.016 251)",
+          "oklch(96% 0.006 251)"
+        ]
+      },
+      "ice-blue-indicator": {
+        "role": "primary",
+        "displayName": "冰蓝标尺指示线",
+        "canonical": "#7cb3f5",
+        "tonalRamp": [
+          "oklch(24% 0.065 252)",
+          "oklch(37% 0.100 252)",
+          "oklch(50% 0.125 252)",
+          "oklch(63% 0.125 252)",
+          "oklch(75% 0.105 252)",
+          "oklch(84% 0.072 252)",
+          "oklch(92% 0.035 252)",
+          "oklch(97% 0.012 252)"
+        ]
+      },
+      "blueprint-brand": {
+        "role": "primary",
+        "displayName": "蓝图交互主蓝",
+        "canonical": "#1b467a",
+        "tonalRamp": [
+          "oklch(20% 0.058 254)",
+          "oklch(37% 0.098 254)",
+          "oklch(48% 0.102 254)",
+          "oklch(59% 0.092 254)",
+          "oklch(70% 0.072 254)",
+          "oklch(81% 0.046 254)",
+          "oklch(90% 0.022 254)",
+          "oklch(96% 0.008 254)"
+        ]
+      },
+      "blueprint-brand-hover": {
+        "role": "primary",
+        "displayName": "蓝图主蓝加深态",
+        "canonical": "#13355e",
+        "tonalRamp": [
+          "oklch(18% 0.052 254)",
+          "oklch(31% 0.084 254)",
+          "oklch(43% 0.090 254)",
+          "oklch(55% 0.082 254)",
+          "oklch(67% 0.065 254)",
+          "oklch(79% 0.042 254)",
+          "oklch(89% 0.020 254)",
+          "oklch(96% 0.007 254)"
+        ]
+      },
+      "blueprint-brand-ink": {
+        "role": "primary",
+        "displayName": "蓝图深墨文字",
+        "canonical": "#14365e",
+        "tonalRamp": [
+          "oklch(19% 0.052 254)",
+          "oklch(32% 0.084 254)",
+          "oklch(44% 0.088 254)",
+          "oklch(56% 0.080 254)",
+          "oklch(68% 0.062 254)",
+          "oklch(80% 0.040 254)",
+          "oklch(90% 0.019 254)",
+          "oklch(96% 0.007 254)"
+        ]
+      },
+      "blueprint-brand-wash": {
+        "role": "primary",
+        "displayName": "蓝图浅洗底",
+        "canonical": "#e8f0fa",
+        "tonalRamp": [
+          "oklch(22% 0.032 252)",
+          "oklch(35% 0.045 252)",
+          "oklch(48% 0.050 252)",
+          "oklch(61% 0.048 252)",
+          "oklch(74% 0.040 252)",
+          "oklch(85% 0.028 252)",
+          "oklch(93% 0.018 252)",
+          "oklch(97% 0.008 252)"
+        ]
+      },
+      "cli-action-bg": {
+        "role": "primary",
+        "displayName": "深蓝 CLI 主动作底",
+        "canonical": "#234673",
+        "tonalRamp": [
+          "oklch(21% 0.054 252)",
+          "oklch(38% 0.088 252)",
+          "oklch(49% 0.090 252)",
+          "oklch(60% 0.080 252)",
+          "oklch(71% 0.062 252)",
+          "oklch(82% 0.040 252)",
+          "oklch(91% 0.018 252)",
+          "oklch(96% 0.007 252)"
+        ]
+      },
+      "cli-action-hover": {
+        "role": "primary",
+        "displayName": "深蓝 CLI 主动作悬停底",
+        "canonical": "#2d5991",
+        "tonalRamp": [
+          "oklch(23% 0.064 253)",
+          "oklch(45% 0.105 253)",
+          "oklch(55% 0.104 253)",
+          "oklch(65% 0.092 253)",
+          "oklch(75% 0.072 253)",
+          "oklch(84% 0.046 253)",
+          "oklch(92% 0.022 253)",
+          "oklch(97% 0.008 253)"
+        ]
+      },
+      "standards-ok": {
+        "role": "secondary",
+        "displayName": "规范绿",
+        "canonical": "#16653e",
+        "tonalRamp": [
+          "oklch(20% 0.055 156)",
+          "oklch(33% 0.085 156)",
+          "oklch(45% 0.102 156)",
+          "oklch(57% 0.098 156)",
+          "oklch(69% 0.082 156)",
+          "oklch(81% 0.054 156)",
+          "oklch(91% 0.026 156)",
+          "oklch(97% 0.010 156)"
+        ]
+      },
+      "standards-ok-wash": {
+        "role": "secondary",
+        "displayName": "规范绿浅洗底",
+        "canonical": "#eaf5ef",
+        "tonalRamp": [
+          "oklch(22% 0.032 156)",
+          "oklch(35% 0.045 156)",
+          "oklch(48% 0.052 156)",
+          "oklch(61% 0.048 156)",
+          "oklch(74% 0.040 156)",
+          "oklch(85% 0.028 156)",
+          "oklch(93% 0.018 156)",
+          "oklch(97% 0.009 156)"
+        ]
+      },
+      "standards-ok-border": {
+        "role": "secondary",
+        "displayName": "规范绿描边",
+        "canonical": "#a7d7bd",
+        "tonalRamp": [
+          "oklch(22% 0.045 156)",
+          "oklch(35% 0.068 156)",
+          "oklch(48% 0.082 156)",
+          "oklch(61% 0.078 156)",
+          "oklch(73% 0.068 156)",
+          "oklch(83% 0.058 156)",
+          "oklch(92% 0.028 156)",
+          "oklch(97% 0.010 156)"
+        ]
+      },
+      "copper-alert": {
+        "role": "secondary",
+        "displayName": "铜铬警示橙",
+        "canonical": "#b84a1b",
+        "tonalRamp": [
+          "oklch(22% 0.068 38)",
+          "oklch(36% 0.115 38)",
+          "oklch(50% 0.148 38)",
+          "oklch(61% 0.138 38)",
+          "oklch(72% 0.112 38)",
+          "oklch(83% 0.074 38)",
+          "oklch(92% 0.034 38)",
+          "oklch(97% 0.014 38)"
+        ]
+      },
+      "copper-alert-wash": {
+        "role": "secondary",
+        "displayName": "铜铬橙浅洗底",
+        "canonical": "#fdf2ed",
+        "tonalRamp": [
+          "oklch(24% 0.036 38)",
+          "oklch(37% 0.052 38)",
+          "oklch(50% 0.060 38)",
+          "oklch(63% 0.055 38)",
+          "oklch(75% 0.045 38)",
+          "oklch(86% 0.030 38)",
+          "oklch(93% 0.018 38)",
+          "oklch(97% 0.012 38)"
+        ]
+      },
+      "copper-alert-border": {
+        "role": "secondary",
+        "displayName": "铜铬橙描边",
+        "canonical": "#eab9a4",
+        "tonalRamp": [
+          "oklch(24% 0.052 38)",
+          "oklch(38% 0.078 38)",
+          "oklch(51% 0.092 38)",
+          "oklch(64% 0.086 38)",
+          "oklch(75% 0.072 38)",
+          "oklch(82% 0.060 38)",
+          "oklch(92% 0.030 38)",
+          "oklch(97% 0.012 38)"
+        ]
+      },
+      "amber-warn": {
+        "role": "secondary",
+        "displayName": "工程琥珀黄",
+        "canonical": "#8a5600",
+        "tonalRamp": [
+          "oklch(22% 0.055 72)",
+          "oklch(35% 0.092 72)",
+          "oklch(48% 0.118 72)",
+          "oklch(60% 0.116 72)",
+          "oklch(72% 0.098 72)",
+          "oklch(83% 0.068 72)",
+          "oklch(92% 0.034 72)",
+          "oklch(97% 0.014 72)"
+        ]
+      },
+      "amber-warn-wash": {
+        "role": "secondary",
+        "displayName": "工程琥珀浅洗底",
+        "canonical": "#fbf5e6",
+        "tonalRamp": [
+          "oklch(24% 0.032 78)",
+          "oklch(37% 0.046 78)",
+          "oklch(50% 0.054 78)",
+          "oklch(63% 0.050 78)",
+          "oklch(75% 0.042 78)",
+          "oklch(86% 0.030 78)",
+          "oklch(93% 0.020 78)",
+          "oklch(97% 0.014 78)"
+        ]
+      },
+      "amber-warn-border": {
+        "role": "secondary",
+        "displayName": "工程琥珀描边",
+        "canonical": "#e5ca8b",
+        "tonalRamp": [
+          "oklch(24% 0.048 82)",
+          "oklch(38% 0.072 82)",
+          "oklch(52% 0.088 82)",
+          "oklch(65% 0.086 82)",
+          "oklch(76% 0.080 82)",
+          "oklch(84% 0.072 82)",
+          "oklch(92% 0.036 82)",
+          "oklch(97% 0.014 82)"
+        ]
+      },
+      "paper-surface": {
+        "role": "neutral",
+        "displayName": "微冷工程纸面",
+        "canonical": "#fafbfd",
+        "tonalRamp": [
+          "oklch(18% 0.008 248)",
+          "oklch(31% 0.010 248)",
+          "oklch(44% 0.010 248)",
+          "oklch(57% 0.010 248)",
+          "oklch(70% 0.008 248)",
+          "oklch(83% 0.006 248)",
+          "oklch(93% 0.004 248)",
+          "oklch(98.5% 0.003 248)"
+        ]
+      },
+      "paper-pure": {
+        "role": "neutral",
+        "displayName": "纯白档案面 / 导轨白字",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "oklch(16% 0 0)",
+          "oklch(28% 0 0)",
+          "oklch(42% 0 0)",
+          "oklch(56% 0 0)",
+          "oklch(70% 0 0)",
+          "oklch(84% 0 0)",
+          "oklch(94% 0 0)",
+          "oklch(100% 0 0)"
+        ]
+      },
+      "paper-subtle": {
+        "role": "neutral",
+        "displayName": "工程浅灰洗底",
+        "canonical": "#f2f5f9",
+        "tonalRamp": [
+          "oklch(19% 0.012 248)",
+          "oklch(32% 0.014 248)",
+          "oklch(45% 0.015 248)",
+          "oklch(58% 0.014 248)",
+          "oklch(71% 0.012 248)",
+          "oklch(84% 0.010 248)",
+          "oklch(93% 0.008 248)",
+          "oklch(97% 0.005 248)"
+        ]
+      },
+      "drafting-index-bg": {
+        "role": "neutral",
+        "displayName": "工程图浅灰索引底",
+        "canonical": "#eef2f6",
+        "tonalRamp": [
+          "oklch(19% 0.013 248)",
+          "oklch(32% 0.016 248)",
+          "oklch(45% 0.017 248)",
+          "oklch(58% 0.016 248)",
+          "oklch(71% 0.014 248)",
+          "oklch(84% 0.011 248)",
+          "oklch(93% 0.009 248)",
+          "oklch(96.5% 0.006 248)"
+        ]
+      },
+      "drafting-index-hover": {
+        "role": "neutral",
+        "displayName": "索引项悬停浅灰蓝",
+        "canonical": "#e4ebf2",
+        "tonalRamp": [
+          "oklch(19% 0.016 248)",
+          "oklch(32% 0.020 248)",
+          "oklch(45% 0.021 248)",
+          "oklch(58% 0.020 248)",
+          "oklch(71% 0.017 248)",
+          "oklch(83% 0.014 248)",
+          "oklch(92% 0.011 248)",
+          "oklch(96% 0.006 248)"
+        ]
+      },
+      "rail-ink-muted": {
+        "role": "neutral",
+        "displayName": "导轨次级冰灰字",
+        "canonical": "#c2d6ee",
+        "tonalRamp": [
+          "oklch(20% 0.028 250)",
+          "oklch(33% 0.040 250)",
+          "oklch(46% 0.046 250)",
+          "oklch(59% 0.046 250)",
+          "oklch(72% 0.042 250)",
+          "oklch(85% 0.036 250)",
+          "oklch(93% 0.020 250)",
+          "oklch(97% 0.008 250)"
+        ]
+      },
+      "terminal-code-bg": {
+        "role": "neutral",
+        "displayName": "终端代码深蓝黑",
+        "canonical": "#152538",
+        "tonalRamp": [
+          "oklch(17% 0.032 250)",
+          "oklch(26% 0.046 250)",
+          "oklch(38% 0.052 250)",
+          "oklch(51% 0.048 250)",
+          "oklch(64% 0.040 250)",
+          "oklch(77% 0.028 250)",
+          "oklch(88% 0.016 250)",
+          "oklch(96% 0.006 250)"
+        ]
+      },
+      "terminal-code-ink": {
+        "role": "neutral",
+        "displayName": "终端命令高对比浅字",
+        "canonical": "#e8f0fa",
+        "tonalRamp": [
+          "oklch(21% 0.028 252)",
+          "oklch(34% 0.040 252)",
+          "oklch(47% 0.044 252)",
+          "oklch(60% 0.042 252)",
+          "oklch(73% 0.035 252)",
+          "oklch(85% 0.026 252)",
+          "oklch(94% 0.016 252)",
+          "oklch(97% 0.007 252)"
+        ]
+      },
+      "ink-primary": {
+        "role": "neutral",
+        "displayName": "主墨色",
+        "canonical": "#132030",
+        "tonalRamp": [
+          "oklch(18% 0.028 250)",
+          "oklch(25% 0.036 250)",
+          "oklch(37% 0.038 250)",
+          "oklch(50% 0.034 250)",
+          "oklch(63% 0.028 250)",
+          "oklch(76% 0.020 250)",
+          "oklch(88% 0.012 250)",
+          "oklch(96% 0.005 250)"
+        ]
+      },
+      "ink-secondary": {
+        "role": "neutral",
+        "displayName": "次墨色",
+        "canonical": "#33465c",
+        "tonalRamp": [
+          "oklch(19% 0.028 248)",
+          "oklch(31% 0.040 248)",
+          "oklch(39% 0.042 248)",
+          "oklch(52% 0.038 248)",
+          "oklch(65% 0.030 248)",
+          "oklch(78% 0.022 248)",
+          "oklch(89% 0.012 248)",
+          "oklch(96% 0.005 248)"
+        ]
+      },
+      "ink-muted": {
+        "role": "neutral",
+        "displayName": "辅助墨色",
+        "canonical": "#506276",
+        "tonalRamp": [
+          "oklch(20% 0.024 248)",
+          "oklch(32% 0.034 248)",
+          "oklch(45% 0.036 248)",
+          "oklch(50% 0.034 248)",
+          "oklch(64% 0.028 248)",
+          "oklch(77% 0.020 248)",
+          "oklch(89% 0.012 248)",
+          "oklch(96% 0.005 248)"
+        ]
+      },
+      "muted-tag-ink": {
+        "role": "neutral",
+        "displayName": "中性归档标签墨",
+        "canonical": "#4a5b6e",
+        "tonalRamp": [
+          "oklch(20% 0.024 248)",
+          "oklch(32% 0.032 248)",
+          "oklch(44% 0.034 248)",
+          "oklch(54% 0.030 248)",
+          "oklch(67% 0.025 248)",
+          "oklch(79% 0.018 248)",
+          "oklch(90% 0.011 248)",
+          "oklch(96% 0.005 248)"
+        ]
+      },
+      "rule-default": {
+        "role": "neutral",
+        "displayName": "标准结构细线",
+        "canonical": "#d4dde8",
+        "tonalRamp": [
+          "oklch(20% 0.016 248)",
+          "oklch(33% 0.020 248)",
+          "oklch(46% 0.022 248)",
+          "oklch(59% 0.021 248)",
+          "oklch(72% 0.019 248)",
+          "oklch(85% 0.016 248)",
+          "oklch(92% 0.011 248)",
+          "oklch(96% 0.006 248)"
+        ]
+      },
+      "rule-soft": {
+        "role": "neutral",
+        "displayName": "表内柔和细线",
+        "canonical": "#e2e8f0",
+        "tonalRamp": [
+          "oklch(20% 0.014 248)",
+          "oklch(33% 0.017 248)",
+          "oklch(46% 0.018 248)",
+          "oklch(59% 0.017 248)",
+          "oklch(72% 0.015 248)",
+          "oklch(84% 0.013 248)",
+          "oklch(92.5% 0.010 248)",
+          "oklch(96.5% 0.005 248)"
+        ]
+      },
+      "muted-border": {
+        "role": "neutral",
+        "displayName": "中性状态描边",
+        "canonical": "#cbd5e1",
+        "tonalRamp": [
+          "oklch(20% 0.016 248)",
+          "oklch(33% 0.020 248)",
+          "oklch(46% 0.021 248)",
+          "oklch(59% 0.020 248)",
+          "oklch(72% 0.018 248)",
+          "oklch(86% 0.015 248)",
+          "oklch(93% 0.010 248)",
+          "oklch(96.5% 0.005 248)"
+        ]
+      },
+      "control-border": {
+        "role": "neutral",
+        "displayName": "控件描边灰蓝",
+        "canonical": "#bac8d8",
+        "tonalRamp": [
+          "oklch(20% 0.020 248)",
+          "oklch(33% 0.026 248)",
+          "oklch(46% 0.028 248)",
+          "oklch(59% 0.026 248)",
+          "oklch(72% 0.024 248)",
+          "oklch(82% 0.022 248)",
+          "oklch(91% 0.014 248)",
+          "oklch(96% 0.006 248)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "档案主标题 (H1)",
+        "purpose": "调研会话主题与知识卡片标准化问题主标题，采用自托管 Barlow（700）+ Noto Sans SC 与平衡换行（桌面 max-width: 58ch，移动端收敛至 20px）。"
+      },
+      "kpi": {
+        "displayName": "计量指标大数 (KPI)",
+        "purpose": "6 列紧凑计量指标带核心数值，采用自托管 Barlow（700）并强制 tabular-nums 等宽数字对齐（移动端收敛至 19px）。"
+      },
+      "headline": {
+        "displayName": "分节标题 (H2)",
+        "purpose": "主档案区各模块分节标题与空态标题。"
+      },
+      "title": {
+        "displayName": "子模块标题 / 导语",
+        "purpose": "DAG 检查器与多跳检索小节标题；同字号常规体（400 / 行高 1.66 / max-width: 74ch）用于双库原子工程结论正文。"
+      },
+      "body": {
+        "displayName": "标准正文",
+        "purpose": "全局正文、工作区子栏标题、索引目录主题与标准页签文字。"
+      },
+      "body-sm": {
+        "displayName": "规范表与控件正文",
+        "purpose": "三线工程规范表表头与单元格、按钮、搜索框、元数据行及首屏 CLI 命令文本。"
+      },
+      "label": {
+        "displayName": "紧凑语义标签",
+        "purpose": "状态徽章、指标标签与副注、筛选页签、导轨标签与分节副说明。"
+      },
+      "mono": {
+        "displayName": "等宽工程编号",
+        "purpose": "采用自托管 JetBrains Mono（400/600）呈现 Run/Card ID、物理量 metric_key、时间戳、计数胶囊、标准号徽章与只读 CLI 代码。"
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "ease-binder",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "全局标准缓动曲线（--ease），迅速到位、克制收尾。"
+      },
+      {
+        "name": "duration-micro",
+        "value": "140ms",
+        "purpose": "筛选页签、索引项、标准页签、按钮与邻接行悬停/激活的颜色与描边瞬时反馈。"
+      },
+      {
+        "name": "duration-panel",
+        "value": "160ms",
+        "purpose": "左侧深普鲁士蓝主导轨切换、同步按钮与搜索框聚焦过渡。"
+      },
+      {
+        "name": "gauge-reveal",
+        "value": "260ms cubic-bezier(0.16, 1, 0.3, 1) both (clip-path: inset(0 100% 0 0) -> inset(0 0 0 0))",
+        "purpose": "精密工程工况边界标尺安全适用区间的自左向右裁剪展标动效。"
+      },
+      {
+        "name": "filter-focus",
+        "value": "320ms cubic-bezier(0.16, 1, 0.3, 1) (#e8f0fa -> transparent)",
+        "purpose": "点击 8 节点工序检核轨下钻事件流时的筛选工具条浅蓝闪底聚焦反馈。"
+      },
+      {
+        "name": "reduced-motion",
+        "value": "0.01ms !important (@media (prefers-reduced-motion: reduce))",
+        "purpose": "遵循系统减弱动态效果偏好，全站过渡与动画时长立即归零。"
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "xl-compact",
+        "value": "1280px"
+      },
+      {
+        "name": "tablet",
+        "value": "1024px"
+      },
+      {
+        "name": "mobile",
+        "value": "820px"
+      },
+      {
+        "name": "dag-vertical",
+        "value": "640px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "CLI Primary Copy Button",
+      "kind": "button",
+      "refersTo": "button-cli-primary",
+      "description": "首屏深蓝黑 CLI 治理条右侧主动作按钮，用于一键复制只读人工晋升或冲突裁决 CLI 命令。",
+      "html": "<button type=\"button\" class=\"ds-cli-copy-btn\"><svg class=\"ds-ico\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><rect x=\"5\" y=\"5\" width=\"8.5\" height=\"8.5\" rx=\"0.5\"/><path d=\"M3 11V3h8\"/></svg><span>复制治理命令</span></button>",
+      "css": ".ds-cli-copy-btn { appearance: none; height: 30px; padding: 0 12px; border: 1px solid #4c739e; border-radius: var(--radius, 2px); background: #234673; color: #ffffff; font-family: var(--font-sans, 'Barlow', 'Noto Sans SC', 'Source Han Sans SC', 'Microsoft YaHei UI', sans-serif); font-size: var(--text-sm, 13px); font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; transition: background-color 140ms var(--ease, cubic-bezier(0.16, 1, 0.3, 1)), border-color 140ms var(--ease, cubic-bezier(0.16, 1, 0.3, 1)); } .ds-cli-copy-btn:hover { background: #2d5991; border-color: var(--rail-indicator, #7cb3f5); } .ds-cli-copy-btn:focus-visible { outline: 2px solid var(--rail-indicator, #7cb3f5); outline-offset: 2px; } .ds-cli-copy-btn .ds-ico { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }"
+    },
+    {
+      "name": "Standard Control Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "浅底标准工具按钮与表格内紧凑溯源跳转按钮，2px 微切角、悬停切换蓝图主蓝描边。",
+      "html": "<div class=\"ds-btn-row\"><button type=\"button\" class=\"ds-btn\">重置筛选</button><button type=\"button\" class=\"ds-btn ds-btn-compact ds-mono\">demo-run-001</button></div>",
+      "css": ".ds-btn-row { display: inline-flex; align-items: center; gap: 8px; } .ds-btn { appearance: none; height: 32px; padding: 0 12px; border: 1px solid #bac8d8; border-radius: var(--radius, 2px); background: var(--surface-pure, #ffffff); color: var(--ink, #132030); font-family: var(--font-sans, 'Barlow', 'Noto Sans SC', 'Source Han Sans SC', 'Microsoft YaHei UI', sans-serif); font-size: var(--text-sm, 13px); font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; transition: background-color 140ms var(--ease, cubic-bezier(0.16, 1, 0.3, 1)), border-color 140ms var(--ease, cubic-bezier(0.16, 1, 0.3, 1)), color 140ms var(--ease, cubic-bezier(0.16, 1, 0.3, 1)); } .ds-btn:hover { background: var(--surface-subtle, #f2f5f9); border-color: var(--brand, #1b467a); color: var(--brand, #1b467a); } .ds-btn:active { background: var(--brand-wash, #e8f0fa); } .ds-btn:focus-visible { outline: 2px solid var(--brand, #1b467a); outline-offset: 2px; } .ds-btn-compact { height: 26px; padding: 0 9px; font-size: var(--text-xs, 12px); } .ds-mono { font-family: var(--font-mono, 'JetBrains Mono', 'Cascadia Mono', Consolas, monospace); }"
+    },
+    {
+      "name": "Index Search Field",
+      "kind": "input",
+      "refersTo": "input-search",
+      "description": "工程灰索引栏顶部搜索框，内嵌线性放大镜 SVG 与蓝图主蓝聚焦描边。",
+      "html": "<label class=\"ds-search-field\"><svg class=\"ds-ico\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><circle cx=\"7\" cy=\"7\" r=\"4.5\"/><path d=\"M10.5 10.5L14 14\"/></svg><input type=\"search\" placeholder=\"筛选卡片 ID、工况或标准号\"></label>",
+      "css": ".ds-search-field { position: relative; display: flex; align-items: center; width: 280px; } .ds-search-field .ds-ico { position: absolute; left: 10px; width: 13px; height: 13px; fill: none; stroke: var(--ink-3, #506276); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; } .ds-search-field input { width: 100%; height: 34px; padding: 0 10px 0 32px; border: 1px solid #c3cfdd; border-radius: var(--radius, 2px); background: var(--surface-pure, #ffffff); color: var(--ink, #132030); caret-color: var(--brand, #1b467a); font-family: var(--font-sans, 'Barlow', 'Noto Sans SC', 'Source Han Sans SC', 'Microsoft YaHei UI', sans-serif); font-size: var(--text-sm, 13px); transition: border-color 160ms var(--ease, cubic-bezier(0.16, 1, 0.3, 1)); } .ds-search-field input::placeholder { color: var(--ink-3, #506276); } .ds-search-field input:focus { outline: none; border-color: var(--brand, #1b467a); } .ds-search-field input:focus-visible { outline: 2px solid var(--brand, #1b467a); outline-offset: 2px; }"
+    },
+    {
+      "name": "Prussian Rail Navigation",
+      "kind": "nav",
+      "refersTo": "rail-nav-item",
+      "description": "左侧 76px 深普鲁士工程蓝主导航轨，采用冰蓝 3px 左侧激活标尺线与线性工程图标切换双工作区。",
+      "html": "<aside class=\"ds-rail\"><div class=\"ds-rail-brand\"><div class=\"ds-rail-mark\"><svg class=\"ds-ico-lg\" viewBox=\"0 0 20 20\" aria-hidden=\"true\"><path d=\"M4 4h12v12H4z\"/><path d=\"M4 10h12M10 4v12\"/></svg></div><span class=\"ds-rail-name\">智研枢</span></div><nav class=\"ds-rail-nav\"><button type=\"button\" class=\"ds-rail-btn on\"><svg class=\"ds-ico-lg\" viewBox=\"0 0 20 20\" aria-hidden=\"true\"><circle cx=\"4\" cy=\"10\" r=\"2\"/><circle cx=\"10\" cy=\"5\" r=\"2\"/><circle cx=\"10\" cy=\"15\" r=\"2\"/><circle cx=\"16\" cy=\"10\" r=\"2\"/><path d=\"M5.7 8.8L8.4 6.2M5.7 11.2l2.7 2.6M11.6 6.2l2.7 2.6M11.6 13.8l2.7-2.6\"/></svg><span>调研追踪</span></button><button type=\"button\" class=\"ds-rail-btn\"><svg class=\"ds-ico-lg\" viewBox=\"0 0 20 20\" aria-hidden=\"true\"><rect x=\"3\" y=\"3\" width=\"14\" height=\"5\" rx=\"0.5\"/><rect x=\"3\" y=\"12\" width=\"14\" height=\"5\" rx=\"0.5\"/><path d=\"M10 8v4\"/></svg><span>双库治理</span></button></nav></aside>",
+      "css": ".ds-rail { width: 76px; background: var(--rail-bg, #162e4d); color: var(--rail-ink, #ffffff); border-right: 1px solid var(--rail-border, #274870); font-family: var(--font-sans, 'Barlow', 'Noto Sans SC', 'Source Han Sans SC', 'Microsoft YaHei UI', sans-serif); } .ds-rail-brand { padding: 14px 8px; display: flex; flex-direction: column; align-items: center; gap: 6px; border-bottom: 1px solid var(--rail-border, #274870); } .ds-rail-mark { width: 34px; height: 34px; display: grid; place-items: center; border: 1.5px solid var(--rail-indicator, #7cb3f5); border-radius: var(--radius, 2px); color: var(--rail-ink, #ffffff); } .ds-rail-name { font-size: 12px; font-weight: 700; letter-spacing: 0.04em; } .ds-rail-nav { display: flex; flex-direction: column; padding: 10px 0; gap: 2px; } .ds-rail-btn { position: relative; appearance: none; border: none; background: transparent; color: var(--rail-ink-muted, #c2d6ee); padding: 12px 6px; display: flex; flex-direction: column; align-items: center; gap: 5px; cursor: pointer; font-family: inherit; font-size: 12px; font-weight: 500; transition: background-color 160ms var(--ease, cubic-bezier(0.16, 1, 0.3, 1)), color 160ms var(--ease, cubic-bezier(0.16, 1, 0.3, 1)); } .ds-rail-btn:hover { background: var(--rail-bg-hover, #1e3c63); color: #ffffff; } .ds-rail-btn.on { background: var(--rail-bg-active, #244875); color: #ffffff; font-weight: 600; } .ds-rail-btn.on::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--rail-indicator, #7cb3f5); } .ds-rail-btn:focus-visible { outline: 2px solid var(--rail-indicator, #7cb3f5); outline-offset: -2px; } .ds-ico-lg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }"
+    },
+    {
+      "name": "Semantic Status Badges",
+      "kind": "chip",
+      "refersTo": "badge-ok",
+      "description": "5 态工程语义状态徽章族（规范绿/主蓝/工程琥珀/铜铬橙/中性归档），2px 微切角并内置自绘线性状态图标。",
+      "html": "<div class=\"ds-badges\"><span class=\"ds-badge ok\"><svg class=\"ds-ico\" viewBox=\"0 0 16 16\"><circle cx=\"8\" cy=\"8\" r=\"6\"/><path d=\"M5.4 8.2l1.8 1.8 3.6-3.8\"/></svg>已晋升黄金</span><span class=\"ds-badge run\"><svg class=\"ds-ico\" viewBox=\"0 0 16 16\"><circle cx=\"8\" cy=\"8\" r=\"6\"/><path d=\"M8 4.8V8l2.4 1.6\"/></svg>动态池</span><span class=\"ds-badge warn\"><svg class=\"ds-ico\" viewBox=\"0 0 16 16\"><path d=\"M8 2.4L14 13H2L8 2.4z\"/><path d=\"M8 6.4v3M8 11.2h.01\"/></svg>已重开</span><span class=\"ds-badge err\"><svg class=\"ds-ico\" viewBox=\"0 0 16 16\"><circle cx=\"8\" cy=\"8\" r=\"6\"/><path d=\"M5.8 5.8l4.4 4.4M10.2 5.8l-4.4 4.4\"/></svg>冲突熔断</span><span class=\"ds-badge idle\"><svg class=\"ds-ico\" viewBox=\"0 0 16 16\"><circle cx=\"8\" cy=\"8\" r=\"5.5\"/><path d=\"M5.5 8h5\"/></svg>已被替代</span></div>",
+      "css": ".ds-badges { display: flex; flex-wrap: wrap; gap: 8px; } .ds-badge { display: inline-flex; align-items: center; gap: 5px; padding: 2px 7px; border: 1px solid transparent; border-radius: var(--radius, 2px); font-family: var(--font-sans, 'Barlow', 'Noto Sans SC', 'Source Han Sans SC', 'Microsoft YaHei UI', sans-serif); font-size: var(--text-xs, 12px); font-weight: 600; line-height: 1.35; white-space: nowrap; } .ds-badge .ds-ico { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; } .ds-badge.ok { background: var(--ok-wash, #eaf5ef); color: var(--ok, #16653e); border-color: var(--ok-border, #a7d7bd); } .ds-badge.run { background: var(--brand-wash, #e8f0fa); color: var(--brand-ink, #14365e); border-color: #b5cde8; } .ds-badge.warn { background: var(--warn-wash, #fbf5e6); color: var(--warn, #8a5600); border-color: var(--warn-border, #e5ca8b); } .ds-badge.err { background: var(--err-wash, #fdf2ed); color: var(--err, #b84a1b); border-color: var(--err-border, #eab9a4); } .ds-badge.idle { background: var(--muted-wash, #eef2f6); color: var(--muted-tag, #4a5b6e); border-color: var(--muted-border, #cbd5e1); }"
+    },
+    {
+      "name": "Standard Tab Bar",
+      "kind": "nav",
+      "refersTo": "tab-item",
+      "description": "主档案底线式标准页签栏，激活态以 2px 蓝图主蓝底线与浅蓝等宽计数胶囊标识。",
+      "html": "<div class=\"ds-tabs-bar\" role=\"tablist\"><button type=\"button\" class=\"ds-tab-btn on\" role=\"tab\" aria-selected=\"true\">任务拓扑<span class=\"ds-tab-count\">4</span></button><button type=\"button\" class=\"ds-tab-btn\" role=\"tab\" aria-selected=\"false\">瀑布时间线<span class=\"ds-tab-count\">38</span></button><button type=\"button\" class=\"ds-tab-btn\" role=\"tab\" aria-selected=\"false\">证据溯源<span class=\"ds-tab-count\">3</span></button></div>",
+      "css": ".ds-tabs-bar { display: flex; align-items: center; gap: 4px; padding: 0 16px; background: var(--surface-pure, #ffffff); border-bottom: 1px solid var(--rule, #d4dde8); font-family: var(--font-sans, 'Barlow', 'Noto Sans SC', 'Source Han Sans SC', 'Microsoft YaHei UI', sans-serif); } .ds-tab-btn { appearance: none; border: none; border-bottom: 2px solid transparent; background: transparent; padding: 12px 14px 10px; margin-bottom: -1px; font-family: inherit; font-size: var(--text-body, 14px); font-weight: 500; color: var(--ink-3, #506276); cursor: pointer; display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; transition: color 140ms var(--ease, cubic-bezier(0.16, 1, 0.3, 1)), border-color 140ms var(--ease, cubic-bezier(0.16, 1, 0.3, 1)); } .ds-tab-btn:hover { color: var(--ink, #132030); } .ds-tab-btn.on { color: var(--brand, #1b467a); border-bottom-color: var(--brand, #1b467a); font-weight: 700; } .ds-tab-btn:focus-visible { outline: 2px solid var(--brand, #1b467a); outline-offset: -2px; } .ds-tab-count { font-family: var(--font-mono, 'JetBrains Mono', 'Cascadia Mono', Consolas, monospace); font-size: 12px; color: var(--ink-3, #506276); background: var(--surface-subtle, #f2f5f9); padding: 1px 6px; border-radius: var(--radius, 2px); } .ds-tab-btn.on .ds-tab-count { background: var(--brand-wash, #e8f0fa); color: var(--brand-ink, #14365e); }"
+    },
+    {
+      "name": "Three-Line Engineering Spec Table",
+      "kind": "card",
+      "refersTo": "spec-table",
+      "description": "国家工程标准三线规范表：上下 2px 深普鲁士强横线、表头 1px 分隔、异常行整行铜铬浅底标示。",
+      "html": "<table class=\"ds-table\"><thead><tr><th>时刻</th><th>节点</th><th>事件类型</th><th>摘要</th></tr></thead><tbody><tr><td class=\"ds-mono\">14:20:08</td><td>researcher</td><td class=\"ds-mono\">evidence_registered</td><td>已核验独立来源 s1 (ACADEMIC)</td></tr><tr class=\"ds-row-bad\"><td class=\"ds-mono\">14:20:11</td><td>researcher</td><td class=\"ds-mono\">circuit_breaker</td><td><span class=\"ds-err\">CircuitBreakerOpen</span> academic_api 熔断拦截</td></tr></tbody></table>",
+      "css": ".ds-table { width: 100%; border-collapse: collapse; background: var(--surface-pure, #ffffff); font-family: var(--font-sans, 'Barlow', 'Noto Sans SC', 'Source Han Sans SC', 'Microsoft YaHei UI', sans-serif); font-size: var(--text-sm, 13px); border-top: 2px solid var(--rule-strong, #162e4d); border-bottom: 2px solid var(--rule-strong, #162e4d); } .ds-table thead th { text-align: left; font-weight: 600; color: var(--ink, #132030); background: var(--surface-subtle, #f2f5f9); padding: 10px 12px; border-bottom: 1px solid var(--rule-strong, #162e4d); white-space: nowrap; } .ds-table tbody td { padding: 11px 12px; border-bottom: 1px solid var(--rule-soft, #e2e8f0); color: var(--ink, #132030); line-height: 1.5; vertical-align: top; } .ds-table tbody tr:last-child td { border-bottom: none; } .ds-table tbody tr:hover { background: #f6f9fc; } .ds-table tbody tr.ds-row-bad, .ds-table tbody tr.ds-row-bad:hover { background: var(--err-wash, #fdf2ed); } .ds-table .ds-mono { font-family: var(--font-mono, 'JetBrains Mono', 'Cascadia Mono', Consolas, monospace); font-variant-numeric: tabular-nums; } .ds-table .ds-err { color: var(--err, #b84a1b); font-weight: 600; }"
+    },
+    {
+      "name": "8-Node Pipeline Inspection Rail",
+      "kind": "custom",
+      "refersTo": "pipeline-node",
+      "description": "标志性组件：连续流向工序检核轨，通过 45° 连接箭头与底部 3px 耗时占比计量条直连事件流下钻。",
+      "html": "<div class=\"ds-pipe-rail\"><button type=\"button\" class=\"ds-pipe-node ok\"><div class=\"ds-pipe-top\"><span><span class=\"ds-pipe-idx\">1</span> <strong class=\"ds-pipe-name\">规划</strong></span><svg class=\"ds-pipe-ico\" viewBox=\"0 0 16 16\"><circle cx=\"8\" cy=\"8\" r=\"6\"/><path d=\"M5.4 8.2l1.8 1.8 3.6-3.8\"/></svg></div><div class=\"ds-pipe-role\">planner</div><div class=\"ds-pipe-dur\"><span>340ms</span><span class=\"ds-pipe-cnt\">7条</span></div><span class=\"ds-pipe-meter\"><span class=\"ds-pipe-fill\" style=\"width:36%\"></span></span></button><button type=\"button\" class=\"ds-pipe-node run\"><div class=\"ds-pipe-top\"><span><span class=\"ds-pipe-idx\">3</span> <strong class=\"ds-pipe-name\">检索</strong></span><svg class=\"ds-pipe-ico\" viewBox=\"0 0 16 16\"><circle cx=\"8\" cy=\"8\" r=\"6\"/><path d=\"M8 4.8V8l2.4 1.6\"/></svg></div><div class=\"ds-pipe-role\">researcher</div><div class=\"ds-pipe-dur\"><span>1.58s</span><span class=\"ds-pipe-cnt\">14条</span></div><span class=\"ds-pipe-meter\"><span class=\"ds-pipe-fill\" style=\"width:100%\"></span></span></button><button type=\"button\" class=\"ds-pipe-node err\"><div class=\"ds-pipe-top\"><span><span class=\"ds-pipe-idx\">6</span> <strong class=\"ds-pipe-name\">修复</strong></span><svg class=\"ds-pipe-ico\" viewBox=\"0 0 16 16\"><circle cx=\"8\" cy=\"8\" r=\"6\"/><path d=\"M5.8 5.8l4.4 4.4M10.2 5.8l-4.4 4.4\"/></svg></div><div class=\"ds-pipe-role\">repair</div><div class=\"ds-pipe-dur\"><span>280ms</span><span class=\"ds-pipe-cnt\">2条</span></div><span class=\"ds-pipe-meter\"><span class=\"ds-pipe-fill\" style=\"width:24%\"></span></span></button></div>",
+      "css": ".ds-pipe-rail { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--rule, #d4dde8); background: var(--surface-pure, #ffffff); font-family: var(--font-sans, 'Barlow', 'Noto Sans SC', 'Source Han Sans SC', 'Microsoft YaHei UI', sans-serif); } .ds-pipe-node { position: relative; appearance: none; border: none; border-right: 1px solid var(--rule, #d4dde8); background: var(--surface-pure, #ffffff); padding: 10px 10px 12px; text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 4px; font-family: inherit; transition: background-color 150ms var(--ease, cubic-bezier(0.16, 1, 0.3, 1)); } .ds-pipe-node:not(:first-child) { padding-left: 16px; } .ds-pipe-node:last-child { border-right: none; } .ds-pipe-node:hover { background: #f2f7fd; } .ds-pipe-node:focus-visible { outline: 2px solid var(--brand, #1b467a); outline-offset: -2px; } .ds-pipe-node.run { background: var(--brand-wash, #e8f0fa); } .ds-pipe-node.err { background: var(--err-wash, #fdf2ed); } .ds-pipe-node:not(:last-child)::after { content: ''; position: absolute; right: -5px; top: 17px; width: 8px; height: 8px; background: var(--surface-pure, #ffffff); border-top: 1.5px solid #8ca2ba; border-right: 1.5px solid #8ca2ba; transform: rotate(45deg); z-index: 2; pointer-events: none; } .ds-pipe-node.ok:not(:last-child)::after { border-color: var(--ok, #16653e); } .ds-pipe-node.run:not(:last-child)::after { border-color: var(--brand, #1b467a); background: var(--brand-wash, #e8f0fa); } .ds-pipe-top { display: flex; align-items: center; justify-content: space-between; } .ds-pipe-idx { font-family: var(--font-mono, 'JetBrains Mono', 'Cascadia Mono', Consolas, monospace); font-size: 12px; color: var(--ink-3, #506276); } .ds-pipe-name { font-size: 13px; color: var(--ink, #132030); } .ds-pipe-ico { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; } .ds-pipe-node.ok .ds-pipe-ico { color: var(--ok, #16653e); } .ds-pipe-node.run .ds-pipe-ico { color: var(--brand, #1b467a); } .ds-pipe-node.err .ds-pipe-ico { color: var(--err, #b84a1b); } .ds-pipe-role { font-family: var(--font-mono, 'JetBrains Mono', 'Cascadia Mono', Consolas, monospace); font-size: 12px; color: var(--ink-3, #506276); } .ds-pipe-dur { display: flex; justify-content: space-between; font-family: var(--font-mono, 'JetBrains Mono', 'Cascadia Mono', Consolas, monospace); font-size: 12px; color: var(--ink-2, #33465c); font-variant-numeric: tabular-nums; } .ds-pipe-cnt { color: var(--ink-3, #506276); } .ds-pipe-meter { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--rule-soft, #e2e8f0); } .ds-pipe-fill { display: block; height: 100%; background: var(--brand, #1b467a); } .ds-pipe-node.ok .ds-pipe-fill { background: var(--ok, #16653e); } .ds-pipe-node.err .ds-pipe-fill { background: var(--err, #b84a1b); }"
+    },
+    {
+      "name": "Boundary Condition Gauge",
+      "kind": "custom",
+      "refersTo": "boundary-gauge",
+      "description": "标志性组件：9 档微刻度精密工程工况边界标尺，以蓝图安全区间、硬限位界桩与国标徽章呈现读前硬过滤。",
+      "html": "<div class=\"ds-gauge-stack\"><div class=\"ds-gauge-wrap\"><div class=\"ds-gauge-scale\"><div class=\"ds-gauge-ticks\"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><span class=\"ds-gauge-safe\" style=\"left:18%;width:64%\"></span></div><div class=\"ds-gauge-labels\"><span>下限 20°C</span><strong>适用区间</strong><span>上限 80°C</span></div></div><span class=\"ds-std-pill\"><svg class=\"ds-ico\" viewBox=\"0 0 16 16\"><path d=\"M3.5 2.5h9v11h-9zM6 6h4M6 9h4\"/></svg>GB/T 150.3-2024</span></div>",
+      "css": "@keyframes dsGaugeReveal { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } } .ds-gauge-stack { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; } .ds-gauge-wrap { min-width: 260px; display: flex; flex-direction: column; gap: 4px; } .ds-gauge-scale { position: relative; height: 18px; background: #e9eff6; border: 1px solid #b9c9dc; } .ds-gauge-ticks { position: absolute; inset: 0; display: flex; justify-content: space-between; padding: 0 2px; pointer-events: none; } .ds-gauge-ticks i { width: 1px; height: 5px; background: #9fb2c8; display: block; } .ds-gauge-ticks i:nth-child(odd) { height: 7px; background: #7f97b2; } .ds-gauge-safe { position: absolute; top: 2px; bottom: 2px; background: var(--brand, #1b467a); border-left: 2px solid #0e2747; border-right: 2px solid #0e2747; animation: dsGaugeReveal 260ms var(--ease, cubic-bezier(0.16, 1, 0.3, 1)) both; } .ds-gauge-labels { display: flex; justify-content: space-between; gap: 8px; font-family: var(--font-mono, 'JetBrains Mono', 'Cascadia Mono', Consolas, monospace); font-size: 12px; color: var(--ink-3, #506276); font-variant-numeric: tabular-nums; } .ds-gauge-labels strong { color: var(--brand-ink, #14365e); font-weight: 700; } .ds-std-pill { display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-mono, 'JetBrains Mono', 'Cascadia Mono', Consolas, monospace); font-size: 12px; font-weight: 700; color: var(--ok, #16653e); background: var(--ok-wash, #eaf5ef); border: 1px solid var(--ok-border, #a7d7bd); padding: 3px 9px; border-radius: var(--radius, 2px); } .ds-std-pill .ds-ico { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }"
+    },
+    {
+      "name": "Dual-Temporal Version Chain & CLI Strip",
+      "kind": "custom",
+      "refersTo": "cli-strip",
+      "description": "标志性组件组合：顶部规范绿强调线双时态标准版本替代链（优先完整保留末尾括号国标号与年份） + 深蓝黑首屏只读 CLI 治理条。",
+      "html": "<div class=\"ds-gov-stack\"><div class=\"ds-vc\"><span class=\"ds-vc-label\">双时态版本替代链</span><div class=\"ds-vc-node is-old\"><button type=\"button\" class=\"ds-vc-link\">a102f8b91e04</button><span>内压圆筒设计壁厚计算与许用应力取值（GB/T 150.3-2011）</span></div><span class=\"ds-vc-arrow\">→ 新标准自动替代</span><div class=\"ds-vc-node is-current\"><span class=\"ds-mono\">c9b1e4d03a21</span><span>当前审校版本</span></div></div><div class=\"ds-cli-strip\"><div class=\"ds-cli-left\"><span class=\"ds-cli-tag\">CLI 晋升写入口</span><code>python scripts/dual_kb_governance.py promote 7f7768a02fa8 --reviewer &lt;审核人&gt;</code></div></div></div>",
+      "css": ".ds-gov-stack { display: flex; flex-direction: column; gap: 12px; font-family: var(--font-sans, 'Barlow', 'Noto Sans SC', 'Source Han Sans SC', 'Microsoft YaHei UI', sans-serif); } .ds-vc { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 12px 16px; background: var(--surface-pure, #ffffff); border: 1px solid var(--rule, #d4dde8); border-top: 2px solid var(--ok, #16653e); } .ds-vc-label { font-size: 12px; font-weight: 700; color: var(--ink-2, #33465c); padding-right: 8px; border-right: 1px solid var(--rule, #d4dde8); } .ds-vc-node { display: inline-flex; align-items: center; gap: 8px; padding: 5px 10px; border: 1px solid var(--rule, #d4dde8); border-radius: var(--radius, 2px); background: var(--surface-subtle, #f2f5f9); font-size: 13px; color: var(--ink-2, #33465c); } .ds-vc-node.is-old { text-decoration: line-through; color: var(--ink-3, #506276); } .ds-vc-node.is-current { border-color: var(--ok-border, #a7d7bd); background: var(--ok-wash, #eaf5ef); color: var(--ok, #16653e); font-weight: 600; } .ds-vc-link { appearance: none; border: none; background: transparent; padding: 0; color: inherit; font-family: var(--font-mono, 'JetBrains Mono', 'Cascadia Mono', Consolas, monospace); font-size: 12px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; } .ds-vc-link:focus-visible { outline: 2px solid var(--brand, #1b467a); outline-offset: 2px; } .ds-vc-arrow, .ds-mono { font-family: var(--font-mono, 'JetBrains Mono', 'Cascadia Mono', Consolas, monospace); font-size: 12px; color: var(--ink-3, #506276); } .ds-vc-node.is-current .ds-mono { color: inherit; } .ds-cli-strip { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 12px 9px 14px; background: var(--code-bg, #152538); color: var(--code-ink, #e8f0fa); border-radius: var(--radius, 2px); } .ds-cli-left { display: flex; align-items: center; gap: 10px; min-width: 0; } .ds-cli-tag { font-family: var(--font-mono, 'JetBrains Mono', 'Cascadia Mono', Consolas, monospace); font-size: 12px; color: #a9c7ea; border: 1px solid #35547a; padding: 1px 6px; border-radius: var(--radius, 2px); white-space: nowrap; } .ds-cli-strip code { font-family: var(--font-mono, 'JetBrains Mono', 'Cascadia Mono', Consolas, monospace); font-size: 13px; color: var(--code-ink, #e8f0fa); white-space: nowrap; overflow-x: auto; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "工程标准活页规范库（Engineering Standards Binder）",
+    "overview": "本视觉系统以国家工程标准活页规范库的精密档案秩序作为全局隐喻，服务于「智研枢 · KnowBase-Agent」本地只读多智能体观测与冷热双库知识治理工作台。整体采用高信息密度、零装饰冗余的三层冷调纸墨体系：左侧以全高贯通的深普鲁士工程蓝主导航轨定锚工作台秩序，中段以工程图浅灰索引栏承载高速筛选与目录定位，右侧微冷纸面主档案区则通过国家标准三线表、8 节点连续工序检核轨、双时态版本替代链与结构化工况边界标尺，让每一条调研结论和知识卡片都能以标准号、适用区间与逐字原文摘录接受审校。\n\n本系统明确拒绝暗黑霓虹监控台、圆角卡片套卡片、伪实时呼吸脉冲动画与漂浮阴影等通用后台套路，所有视觉重量全部让渡给真实审计数据、异常拦截信号与只读治理动作。系统以原生单文件 HTML/CSS/JS 直出并由本地服务只读托管 SIL OFL 1.1 字体文件（`Barlow` 与 `JetBrains Mono`），依靠精确的 1px/2px 结构线、等宽工程编号、清晰数值排版与自绘线性 SVG 图标，在研发排障与技术评审双场景下实现“一次扫视完成判断，核验后一键复制精确 CLI 治理命令”。",
+    "keyCharacteristics": [
+      "三层冷调纸墨空间分工：深普鲁士工程蓝主导航轨、工程图浅灰索引栏、微冷工程纸面主档案区全高贯通，彻底消除长页留白与卡片套嵌。",
+      "异常即焦点的克制语义色谱：正常状态沉静于冷蓝灰体系，铜铬警示橙仅在冲突熔断、任务失败与定点硬限位时亮起，规范绿专用于已晋升黄金卡与闭环达标。",
+      "精密印刷与度量秩序：自托管 OFL 字体 `Barlow`（600/700）与 `JetBrains Mono`（400/600）衔接中文清晰黑体栈（`Noto Sans SC` / `Source Han Sans SC`），所有计量指标、时间戳与表格计数强制启用等宽数字对齐。",
+      "零阴影结构线层次：全站不设 `box-shadow`，依靠色层落差、1px 结构细线与 2px 深普鲁士强横线建立国家标准规范册式的视觉纵深。",
+      "全套自绘线性工程图标与三大领域标志组件：8 节点连续流向工序检核轨、9 档微刻度工况边界硬过滤标尺与双时态版本替代链，并辅以首屏深蓝黑只读 CLI 治理条。"
+    ],
+    "rules": [
+      {
+        "name": "The Anomaly-Only Heat Rule",
+        "body": "铜铬警示橙（`#b84a1b`）与琥珀警告黄（`#8a5600`）只允许承载真实的熔断、失败、重开、越界或示例态提示；常规按钮、导航激活与装饰元素严禁借用暖色，确保界面中每一处暖色都意味着需要人工关注或已触发护栏。",
+        "section": "colors"
+      },
+      {
+        "name": "The Three-Layer Cold Ink Rule",
+        "body": "宏观空间严格锁定深普鲁士蓝导轨（`#162e4d`）→ 工程图浅灰索引（`#eef2f6`）→ 微冷工程纸面（`#fafbfd` / `#ffffff`）三级递进，不得在主档案区内大面积反黑，仅允许在只读 CLI 命令条（`#152538`）使用深色终端面。",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Measurement Rule",
+        "body": "所有指标数值、耗时、百分比、任务进度、行号与时间戳必须启用等宽数字（`font-variant-numeric: tabular-nums`），避免列对齐抖动或动态刷新时的横向位移。",
+        "section": "typography"
+      },
+      {
+        "name": "The Readable Measure Rule",
+        "body": "档案主标题限定 `58ch`、原子结论段落限定 `74ch`、多跳检索说明限定 `68ch`、表格原文摘录列限定 `66ch` 并搭配 `text-wrap: pretty`，防止宽屏桌面下长行失读。",
+        "section": "typography"
+      },
+      {
+        "name": "The Full-Height Spine Rule",
+        "body": "左侧主导轨与工程灰索引栏的外层网格容器必须始终随整页高度拉伸，仅在内部粘性子层执行 `sticky` 定位，任何长内容页面均不得出现侧栏半途中断或露白。",
+        "section": "layout"
+      },
+      {
+        "name": "The Zero-Shadow Rule",
+        "body": "任何面板、表格、按钮、索引条目或检查器均禁止添加 `box-shadow` 或毛玻璃滤镜；需要提升视觉层级时，一律使用表面色阶切换（`#fafbfd` → `#ffffff`）或 `2px` 顶部结构强线。",
+        "section": "elevation"
+      },
+      {
+        "name": "The 2px Micro-Chamfer Ceiling Rule",
+        "body": "系统中任何常规元素的圆角不得超过 `2px`（仅状态点圆、放大镜与图标几何圆弧例外），全面禁用药丸形（`999px`）胶囊标签与大圆角卡片。",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "Do 严格保持三层冷调纸墨分工（深普鲁士蓝 `#162e4d` 主导轨、工程图浅灰 `#eef2f6` 索引栏、微冷纸面 `#fafbfd` / `#ffffff` 主档案区），并在外层网格撑满整页高度防止侧栏露白。",
+      "Do 仅将铜铬警示橙（`#b84a1b`）与工程琥珀黄（`#8a5600`）用于冲突熔断、失败拦截、任务重开、定点界桩与示例回退提示，落实「The Anomaly-Only Heat Rule」。",
+      "Do 对所有数值指标、耗时、计数与时间戳启用等宽数字（`tabular-nums`），并优先使用自托管 `Barlow` 呈现 `26px` 主标题与 `24px` 计量大数、`JetBrains Mono` 呈现 ID、标准号与 CLI 命令。",
+      "Do 使用三线工程规范表（上下 `2px solid #162e4d`、表头下 `1px`、数据行 `1px solid #e2e8f0`）与纯直角结构容器组织审计数据与工况边界。",
+      "Do 为全部状态标签与交互控件配备自绘线性 SVG 图标（`stroke-width: 1.7`）与清晰键盘焦点环（`2px solid #1b467a` / 深底 `#7cb3f5`），并保证 `prefers-reduced-motion: reduce` 下动效瞬时归零。",
+      "Do 在离线回退或空库示例态下显式展示琥珀色模式标识与目录分组标头，并对双库人工写操作统一通过深底只读 CLI 治理条一键复制，绝不伪造前端写表单。"
+    ],
+    "donts": [
+      "Don't 添加任何 `box-shadow`、渐变玻璃拟态、大圆角（`>2px`）或药丸形胶囊标签，破坏国家工程标准规范册的平面锐利秩序。",
+      "Don't 使用卡片套卡片的嵌套布局，或为索引条目/标题添加装饰性圆角彩条与上方全大写营销眉标（kicker/eyebrow）。",
+      "Don't 引入伪实时呼吸脉冲动画、持续闪烁状态灯或脱离数据交互的装饰动效。",
+      "Don't 使用 emoji、系统字形符号或外部图标字体替代自绘线性 SVG 图标。",
+      "Don't 把主档案区或工作台切换为通用暗黑霓虹监控台风格，或在非异常元素上滥用铜铬橙与琥珀黄。",
+      "Don't 在界面中添加直接修改 Research State 或业务 SQLite 的写操作表单，违背本地只读观测与单一 CLI 写入口红线。"
+    ]
+  }
+}

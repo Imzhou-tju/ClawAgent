@@ -47,6 +47,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
 
         if path == "/" or path == "/index.html":
             return self._serve_static("index.html")
+        if path.startswith("/fonts/"):
+            return self._serve_font(path[len("/fonts/"):])
         if path.startswith("/api/runs") and "/" not in path[len("/api/runs"):]:
             return self._api_runs(qs)
         if path.startswith("/api/runs/"):
@@ -59,6 +61,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
             return self._api_run_detail(tail, qs)
         if path == "/api/refresh":
             return self._api_refresh()
+        if path == "/api/dualkb/overview":
+            return self._api_dualkb_overview()
         return self._send(404, {"error": "not found"})
 
     def _query(self) -> dict:
@@ -76,6 +80,17 @@ class DashboardHandler(BaseHTTPRequestHandler):
             return self._send(404, {"error": "static not found"})
         with open(fp, "r", encoding="utf-8") as f:
             self._send(200, f.read().encode("utf-8"), "text/html; charset=utf-8")
+
+    def _serve_font(self, raw_name: str) -> None:
+        """只读托管静态目录内的自托管 WOFF2 字体文件，严格拦截路径穿越。"""
+        name = os.path.basename(raw_name)
+        if not name or name != raw_name or not name.endswith(".woff2"):
+            return self._send(404, {"error": "font not found"})
+        fp = os.path.join(_STATIC_DIR, "fonts", name)
+        if not os.path.isfile(fp):
+            return self._send(404, {"error": "font not found"})
+        with open(fp, "rb") as f:
+            self._send(200, f.read(), "font/woff2")
 
     def _api_runs(self, qs: dict) -> None:
         if self.indexer is None:
@@ -110,6 +125,66 @@ class DashboardHandler(BaseHTTPRequestHandler):
         result = self.indexer.refresh()
         self._send(200, result)
 
+    def _api_dualkb_overview(self) -> None:
+        """只读返回冷热双库卡片总览、晋升候选、冲突队列、别名映射与 1-hop 邻接关系。"""
+        try:
+            from ..core.dualkb.store import get_card_store
+
+            store = get_card_store()
+            stats = store.stats()
+            cards = store.list_cards(limit=100)
+            for c in cards:
+                for col in ("domain_tags", "boundary_conditions"):
+                    raw = c.get(col)
+                    if isinstance(raw, str):
+                        try:
+                            c[col] = json.loads(raw)
+                        except (TypeError, ValueError):
+                            c[col] = []
+                c["linked_cards"] = [
+                    {
+                        "card_id": lk.get("card_id", ""),
+                        "standardized_query": lk.get("standardized_query", ""),
+                        "shared_key": lk.get("shared_key", ""),
+                        "status": lk.get("status", ""),
+                    }
+                    for lk in store.get_linked_cards([c.get("card_id", "")], limit=4)
+                ]
+            candidates = store.promotion_candidates(
+                min_hits=config.DUAL_KB_PROMOTE_MIN_HITS,
+                min_sources=config.DUAL_KB_PROMOTE_MIN_SOURCES,
+            )
+            conflicts = store.pending_conflicts()
+            aliases = store.list_aliases(limit=30)
+            self._send(200, {
+                "enabled": config.DUAL_KB_ENABLED,
+                "stats": stats,
+                "thresholds": {
+                    "min_hits": config.DUAL_KB_PROMOTE_MIN_HITS,
+                    "min_sources": config.DUAL_KB_PROMOTE_MIN_SOURCES,
+                    "min_confidence": config.DUAL_KB_MIN_CONFIDENCE,
+                    "golden_cover": config.DUAL_KB_GOLDEN_COVER_THRESHOLD,
+                    "staging_dedup": config.DUAL_KB_STAGING_DEDUP_THRESHOLD,
+                    "source_sim": config.DUAL_KB_SOURCE_SIM_THRESHOLD,
+                    "ttl_days": config.DUAL_KB_TTL_DAYS,
+                },
+                "cards": cards,
+                "promotion_candidates": candidates,
+                "pending_conflicts": conflicts,
+                "aliases": aliases,
+            })
+        except Exception as e:
+            self._send(200, {
+                "enabled": config.DUAL_KB_ENABLED,
+                "error": str(e),
+                "stats": {"cards_by_status": {}, "total_cards": 0, "pending_conflicts": 0},
+                "thresholds": {},
+                "cards": [],
+                "promotion_candidates": [],
+                "pending_conflicts": [],
+                "aliases": [],
+            })
+
 
 class DashboardServer:
     """包装 indexer + HTTP server 的启动入口。"""
@@ -117,7 +192,7 @@ class DashboardServer:
     def __init__(self, host: str | None = None, port: int | None = None,
                  log_dir: str | None = None, db_path: str | None = None) -> None:
         self.host = host or config.DASHBOARD_HOST
-        self.port = port or config.DASHBOARD_PORT
+        self.port = config.DASHBOARD_PORT if port is None else port
         self.indexer = AuditIndexer(log_dir=log_dir, db_path=db_path)
         DashboardHandler.indexer = self.indexer
         self.httpd = ThreadingHTTPServer((self.host, self.port), DashboardHandler)
